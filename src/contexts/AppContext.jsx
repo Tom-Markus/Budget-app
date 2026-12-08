@@ -5,7 +5,7 @@
  * mise à jour optimiste de l'ordre et rollback en cas d'échec serveur.
  * ----------------------------------------------------------------------------
  */
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { AppContext } from '../hooks/useApp'
 import { useAuth } from '../hooks/useAuth'
@@ -15,12 +15,22 @@ import {
 } from '../lib/calculs'
 import { formatEuros } from '../lib/formatters'
 import * as mutations from '../lib/mutations'
+import { sauverCache, lireCache } from '../lib/cacheHorsLigne'
 
 const LIMITE_ENVELOPPES = 100
 
 // Tolérance flottante pour les comparaisons de montants (les montants sont
 // des numeric(12,2) mais transitent en float côté JS : 0.1 + 0.2 ≠ 0.3).
 const EPSILON = 0.005
+
+// Au-delà, un chargement est considéré comme échoué (réseau « fantôme » :
+// connecté au wifi mais sans internet) → bascule en lecture seule.
+const DELAI_CHARGEMENT_MS = 12_000
+// Fréquence des nouvelles tentatives quand on est hors connexion
+const INTERVALLE_RETENTE_MS = 30_000
+
+export const MESSAGE_LECTURE_SEULE =
+  'Hors connexion : l’app est en lecture seule. Réessaie quand tu auras du réseau.'
 
 function appliquerDelta(prev, payload) {
   switch (payload.eventType) {
@@ -47,6 +57,24 @@ export function AppProvider({ children }) {
   const [error, setError] = useState(null)
   const [syncingIds, setSyncingIds] = useState(() => new Set())
 
+  // ----- Mode lecture seule hors connexion -----
+  // horsLigne : true dès que le réseau manque OU que le dernier chargement
+  // a échoué. Toutes les actions sont alors refusées (voir wrap). Il ne
+  // repasse à false qu'après un rechargement COMPLET réussi depuis le
+  // serveur — jamais sur la seule foi de l'événement « online ».
+  const [horsLigne, setHorsLigne] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  )
+  const horsLigneRef = useRef(horsLigne)
+  useEffect(() => { horsLigneRef.current = horsLigne }, [horsLigne])
+  // Date des données affichées (dernière synchro réussie avec le serveur)
+  const [derniereSync, setDerniereSync] = useState(null)
+  // Incrémenté pour relancer un chargement complet (retour du réseau…)
+  const [tentative, setTentative] = useState(0)
+  // Les données en mémoire viennent-elles du serveur ? (seules celles-là
+  // sont copiées dans le cache local)
+  const donneesServeurRef = useRef(false)
+
   // Reset synchrone quand l'utilisateur change (login/logout) — fait pendant
   // le rendu (pattern React « adjusting state during render ») plutôt que
   // dans un effet, pour éviter un rendu intermédiaire avec les données de
@@ -58,27 +86,55 @@ export function AppProvider({ children }) {
     setMouvements([])
     setError(null)
     setLoading(!!uid)
+    setDerniereSync(null)
   }
+  // (donneesServeurRef est remis à false au début de l'effet de chargement,
+  // quand l'utilisateur change — un ref ne se modifie pas pendant le rendu.)
+  const uidChargeRef = useRef(null)
 
   // Fetch initial + Realtime
   useEffect(() => {
     if (!uid) return
     let mounted = true
+    if (uidChargeRef.current !== uid) {
+      uidChargeRef.current = uid
+      donneesServeurRef.current = false
+    }
 
     ;(async () => {
+      let minuteur
       try {
-        const [envRes, mvRes] = await Promise.all([
-          supabase.from('envelopes').select('*')
-            .eq('user_id', uid)
-            .order('position', { ascending: true }),
-          supabase.from('movements').select('*')
-            .order('created_at', { ascending: true }),
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          throw new Error('Hors connexion')
+        }
+        const delai = new Promise((_, rej) => {
+          minuteur = setTimeout(() => rej(new Error('Délai de chargement dépassé')), DELAI_CHARGEMENT_MS)
+        })
+        const [envRes, mvRes] = await Promise.race([
+          Promise.all([
+            supabase.from('envelopes').select('*')
+              .eq('user_id', uid)
+              .order('position', { ascending: true }),
+            supabase.from('movements').select('*')
+              .order('created_at', { ascending: true }),
+          ]),
+          delai,
         ])
         if (!mounted) return
         if (envRes.error) throw envRes.error
         if (mvRes.error) throw mvRes.error
-        setEnvelopes(envRes.data ?? [])
-        setMouvements(mvRes.data ?? [])
+        const envs = envRes.data ?? []
+        const mvs = mvRes.data ?? []
+        // Données fraîches et complètes : remplacent tout (y compris les
+        // événements temps réel manqués pendant une coupure)
+        donneesServeurRef.current = true
+        setEnvelopes(envs)
+        setMouvements(mvs)
+        setError(null)
+        setDerniereSync(new Date().toISOString())
+        sauverCache(uid, envs, mvs)
+        horsLigneRef.current = false
+        setHorsLigne(false)
 
         // Rattrapage des versements automatiques d'épargne échus.
         // Best-effort : un échec ici ne doit pas bloquer le chargement.
@@ -93,9 +149,30 @@ export function AppProvider({ children }) {
         }
       } catch (err) {
         if (!mounted) return
-        console.error('Fetch initial :', err)
-        setError(err.message || 'Erreur de chargement')
+        console.error('Chargement :', err)
+        horsLigneRef.current = true
+        setHorsLigne(true)
+        if (donneesServeurRef.current) {
+          // Coupure en cours de session : on garde les données déjà en
+          // mémoire (les plus récentes), en lecture seule.
+        } else {
+          // Ouverture de l'app sans réseau : copie locale si elle existe
+          const cache = lireCache(uid)
+          if (cache) {
+            setEnvelopes(cache.envelopes)
+            setMouvements(cache.mouvements)
+            setDerniereSync(cache.savedAt)
+            setError(null)
+          } else {
+            setError(
+              typeof navigator !== 'undefined' && navigator.onLine === false
+                ? 'Pas de connexion, et aucune donnée n’est encore enregistrée sur cet appareil.'
+                : (err.message || 'Erreur de chargement')
+            )
+          }
+        }
       } finally {
+        clearTimeout(minuteur)
         if (mounted) setLoading(false)
       }
     })()
@@ -121,7 +198,46 @@ export function AppProvider({ children }) {
       supabase.removeChannel(envCh)
       supabase.removeChannel(mvCh)
     }
+  }, [uid, tentative])
+
+  // Copie locale tenue à jour (temps réel compris) tant qu'on est en ligne
+  useEffect(() => {
+    if (!uid || horsLigne || !donneesServeurRef.current) return
+    const t = setTimeout(() => {
+      sauverCache(uid, envelopes, mouvements)
+      setDerniereSync(new Date().toISOString())
+    }, 1000)
+    return () => clearTimeout(t)
+  }, [uid, horsLigne, envelopes, mouvements])
+
+  // Détection des coupures / retours du réseau
+  useEffect(() => {
+    if (!uid) return
+    const onOffline = () => { horsLigneRef.current = true; setHorsLigne(true) }
+    // Retour du réseau → rechargement complet (le temps réel a pu manquer
+    // des changements pendant la coupure)
+    const onOnline = () => setTentative(t => t + 1)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && horsLigneRef.current) setTentative(t => t + 1)
+    }
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [uid])
+
+  // Hors connexion : nouvelle tentative régulière
+  useEffect(() => {
+    if (!uid || !horsLigne) return
+    const id = setInterval(() => {
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) setTentative(t => t + 1)
+    }, INTERVALLE_RETENTE_MS)
+    return () => clearInterval(id)
+  }, [uid, horsLigne])
 
   // Calculs dérivés
   const soldes = useMemo(() => calculerSoldes(envelopes, mouvements), [envelopes, mouvements])
@@ -157,6 +273,12 @@ export function AppProvider({ children }) {
   const estSyncing = useCallback((id) => syncingIds.has(id), [syncingIds])
 
   const wrap = useCallback(async (envIdForSync, fn) => {
+    // Lecture seule hors connexion : AUCUNE écriture, et aucune vérification
+    // faite sur des données potentiellement périmées.
+    if (horsLigneRef.current) {
+      showToast({ message: MESSAGE_LECTURE_SEULE, type: 'erreur', duration: 3500 })
+      return
+    }
     if (envIdForSync) marquerSync(envIdForSync, true)
     try {
       await fn()
@@ -396,6 +518,7 @@ export function AppProvider({ children }) {
     envelopes, mouvements, loading, error,
     patrimoine, racines, creances, epargnes,
     soldes, soldeDe, aRepartir,
+    horsLigne, derniereSync,
     enfantsDe, aDesEnfants,
     marquerSync, estSyncing,
     actions,

@@ -144,7 +144,7 @@ export default function GraphesEtDettes() {
   const {
     loading, patrimoine, racines, creances, epargnes,
     envelopes, mouvements,
-    soldeDe, aRepartir, actions, estSyncing,
+    soldeDe, aRepartir, actions, estSyncing, horsLigne,
   } = useApp()
 
   const chartGrid = 'var(--chart-grid)'
@@ -479,7 +479,7 @@ export default function GraphesEtDettes() {
         )}
 
         <DndContext
-          sensors={sensors}
+          sensors={horsLigne ? [] : sensors}
           collisionDetection={closestCenter}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
@@ -554,7 +554,7 @@ export default function GraphesEtDettes() {
         <h2 className="t-label-noble px-1">Comptes épargne</h2>
 
         <DndContext
-          sensors={sensors}
+          sensors={horsLigne ? [] : sensors}
           collisionDetection={closestCenter}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEndEpargne}

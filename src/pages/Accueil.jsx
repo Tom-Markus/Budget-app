@@ -123,7 +123,7 @@ export default function Accueil() {
     loading, error,
     patrimoine, racines, envelopes, mouvements,
     soldeDe, aRepartir, enfantsDe, aDesEnfants,
-    actions, estSyncing,
+    actions, estSyncing, horsLigne,
   } = useApp()
 
   const storageKey = user ? `envelope-cols-${user.id}` : null
@@ -346,6 +346,7 @@ export default function Accueil() {
       onValidateInput: onValidateInputFor(env.id),
       onCancelInput: () => setInputActif(s => ({ ...s, [env.id]: null })),
       onReorderSousEnveloppes: (ids) => actions.reordonner(ids),
+      dragDesactive: horsLigne,
     }
   }
 
@@ -515,7 +516,7 @@ export default function Accueil() {
         )}
 
         <DndContext
-          sensors={sensors}
+          sensors={horsLigne ? [] : sensors}
           collisionDetection={closestCenter}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}

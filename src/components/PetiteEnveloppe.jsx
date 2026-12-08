@@ -177,6 +177,7 @@ function PetiteEnveloppe({
   sousEnveloppes = [],
   isDescriptionOpen = false,
   onReorderSousEnveloppes = null,
+  dragDesactive = false,
 }) {
   const isMini = niveauHierarchique === 'mini';
   const hasChildren = sousEnveloppes.length > 0;
@@ -610,7 +611,7 @@ function PetiteEnveloppe({
         {/* ============ Sous-enveloppes imbriquées (drag & drop) ============ */}
         {sousEnveloppes.length > 0 && (
           <DndContext
-            sensors={sousSensors}
+            sensors={dragDesactive ? [] : sousSensors}
             collisionDetection={closestCenter}
             onDragStart={() => { if (navigator.vibrate) navigator.vibrate(10); }}
             onDragEnd={handleSousDragEnd}
@@ -676,6 +677,7 @@ function propsEgales(prev, next) {
     prev.canAnnuler === next.canAnnuler &&
     prev.niveauHierarchique === next.niveauHierarchique &&
     prev.maxAmountForMinus === next.maxAmountForMinus &&
+    prev.dragDesactive === next.dragDesactive &&
     prev.maxAmountForRenvoyer === next.maxAmountForRenvoyer &&
     (prev.objectif?.cible) === (next.objectif?.cible) &&
     prev.sousEnveloppes.length === next.sousEnveloppes.length &&
