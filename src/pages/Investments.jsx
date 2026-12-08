@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -13,6 +13,7 @@ import { useToast } from '../hooks/useToast'
 import PopupConfirmation from '../components/PopupConfirmation'
 import { SkeletonInvestments } from '../components/Skeletons'
 import { fetchMarkets, fetchStocks } from '../lib/newsApi'
+import { formatEuros } from '../lib/formatters'
 import {
   chargerInvestissements,
   ajouterInvestissement,
@@ -54,6 +55,25 @@ function formatUsd(n) {
     style: 'currency', currency: 'USD',
     minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(n)
+}
+
+// ----------------------------------------------------------------------------
+// Conversion en euros — le taux EUR/USD est celui de l'onglet News & Markets
+// (même source /api/fx-eurusd, même cache) : 1 € = `taux` $.
+// ----------------------------------------------------------------------------
+const TauxEurUsdContext = createContext(null)
+
+/** Petite ligne « ≈ 1.234,56 € » sous un montant en dollars. */
+function EnEuros({ usd, signe = false, className = '' }) {
+  const taux = useContext(TauxEurUsdContext)
+  const n = Number(usd)
+  if (!taux || !Number.isFinite(n)) return null
+  const eur = n / taux
+  return (
+    <span className={`block text-[0.65rem] leading-tight font-sans not-italic font-normal tabular-nums text-encre-tertiaire ${className}`}>
+      ≈ {signe && eur > 0 ? '+' : ''}{formatEuros(eur)}
+    </span>
+  )
 }
 
 function formatPct(n) {
@@ -657,6 +677,7 @@ function FormulaireCloturer({ investissement, onClose, onSubmit, loading }) {
             <span className={`font-medium ${pnl >= 0 ? 'text-vert' : 'text-rouge'}`}>
               {formatUsd(pnl)} ({formatPct(pnlPct)})
             </span>
+            <EnEuros usd={pnl} signe />
           </div>
         )}
 
@@ -851,7 +872,7 @@ function PerfBadge({ pct }) {
 // ============================================================================
 // Composants affichage
 // ============================================================================
-function StatCard({ label, value, sub, couleur, onChart }) {
+function StatCard({ label, value, usd = null, sub, couleur, onChart }) {
   return (
     <div className="surface-velin p-3 sm:p-4 flex flex-col gap-1 min-w-0 relative">
       {onChart && (
@@ -870,6 +891,7 @@ function StatCard({ label, value, sub, couleur, onChart }) {
       <span className={`font-serif italic text-lg sm:text-2xl truncate ${couleur || 'text-encre'}`}>
         {value}
       </span>
+      {usd !== null && <EnEuros usd={usd} signe={label !== 'Portefeuille'} className="sm:text-xs -mt-0.5" />}
       {sub && <span className="text-[0.65rem] sm:text-xs text-encre-tertiaire truncate">{sub}</span>}
     </div>
   )
@@ -897,6 +919,7 @@ function LiveTooltip({ active, payload }) {
       <div className="font-sans font-medium text-encre tabular-nums mt-0.5">
         {formatUsd(valeur)}
       </div>
+      <EnEuros usd={valeur} />
     </div>
   )
 }
@@ -1032,6 +1055,7 @@ function DonutTooltip({ active, payload }) {
     }}>
       <div className="font-serif italic text-sm text-encre">{d.label}</div>
       <div className="font-sans font-medium text-encre tabular-nums mt-0.5">{formatUsd(d.value)}</div>
+      <EnEuros usd={d.value} />
       <div className="t-meta tabular-nums mt-0.5">{d.pct.toFixed(1)} %</div>
     </div>
   )
@@ -1171,12 +1195,14 @@ function CarteInvestissement({ inv, onCloturer, onEditer, onSupprimer, cloture, 
           <div className="flex items-center gap-1.5 text-xs">
             <span className="tabular-nums text-encre-tertiaire">
               {formatUsd(inv.prix_achat)}
+              <EnEuros usd={inv.prix_achat} />
             </span>
             <span className="text-encre-tertiaire/40" aria-hidden="true">→</span>
             <span
               className={`tabular-nums font-medium ${inv.prix_vente >= inv.prix_achat ? 'text-vert' : 'text-rouge'}`}
             >
               {formatUsd(inv.prix_vente)}
+              <EnEuros usd={inv.prix_vente} />
             </span>
           </div>
         )}
@@ -1188,11 +1214,13 @@ function CarteInvestissement({ inv, onCloturer, onEditer, onSupprimer, cloture, 
           {formatQte(inv.quantite)} × {formatUsd(inv.prix_achat)}
           <br />
           <span className="text-encre font-medium text-sm">{formatUsd(montantInvesti)}</span>
+          <EnEuros usd={montantInvesti} />
         </div>
 
         {estCloture && pnl !== null && (
           <div className={`text-right font-medium text-sm ${pnl >= 0 ? 'text-vert' : 'text-rouge'}`}>
             {pnl >= 0 ? '+' : ''}{formatUsd(pnl)}
+            <EnEuros usd={pnl} signe />
           </div>
         )}
       </div>
@@ -1212,6 +1240,7 @@ function CarteInvestissement({ inv, onCloturer, onEditer, onSupprimer, cloture, 
                 <span className="font-medium text-encre tabular-nums">
                   {formatUsd(livePrice)}
                 </span>
+                <EnEuros usd={livePrice} />
               </span>
               {pnlLive !== null && (
                 <span className={`text-sm font-medium tabular-nums ${pnlLive >= 0 ? 'text-vert' : 'text-rouge'}`}>
@@ -1219,6 +1248,7 @@ function CarteInvestissement({ inv, onCloturer, onEditer, onSupprimer, cloture, 
                   <span className="text-xs ml-1 font-normal">
                     ({pnlLivePct >= 0 ? '+' : ''}{pnlLivePct.toFixed(2)} %)
                   </span>
+                  <EnEuros usd={pnlLive} signe className="text-right" />
                 </span>
               )}
             </>
@@ -1397,8 +1427,11 @@ export default function Investments() {
     }, 0), [investissements, liveMarkets, liveStocks])
   const valeurPortefeuille = totalInvesti + pnlRealise + pnlLatent
 
+  // Taux EUR/USD de News & Markets (rate = nombre de $ pour 1 €)
+  const tauxEurUsd = Number(liveMarkets?.eurusd?.rate) > 0 ? Number(liveMarkets.eurusd.rate) : null
+
   return (
-    <>
+    <TauxEurUsdContext.Provider value={tauxEurUsd}>
       {/* En-tête de page */}
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-serif italic text-3xl text-encre">Investments</h1>
@@ -1420,6 +1453,7 @@ export default function Investments() {
         <StatCard
           label="Portefeuille"
           value={formatUsd(valeurPortefeuille)}
+          usd={valeurPortefeuille}
           sub={`investi ${formatUsd(totalInvesti)}${pnlLatent !== 0 ? ` · latent ${pnlLatent > 0 ? '+' : ''}${formatUsd(pnlLatent)}` : ''}`}
           couleur={valeurPortefeuille > totalInvesti ? 'text-vert' : valeurPortefeuille < totalInvesti ? 'text-rouge' : 'text-encre'}
           onChart={() => setGraphPortefeuilleOpen(true)}
@@ -1427,6 +1461,7 @@ export default function Investments() {
         <StatCard
           label="P&L réalisé"
           value={formatUsd(pnlRealise)}
+          usd={pnlRealise}
           couleur={pnlRealise > 0 ? 'text-vert' : pnlRealise < 0 ? 'text-rouge' : 'text-encre'}
         />
         <StatCard
@@ -1558,6 +1593,6 @@ export default function Investments() {
         liveMarkets={liveMarkets}
         liveStocks={liveStocks}
       />
-    </>
+    </TauxEurUsdContext.Provider>
   )
 }
