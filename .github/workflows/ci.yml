@@ -5,11 +5,19 @@ on:
     branches: [main]
   pull_request:
 
+# Moindre privilège : la CI ne fait que lire le code (aucun droit d'écriture
+# sur le dépôt, même si une dépendance de build était compromise)
+permissions:
+  contents: read
+
 jobs:
   lint-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22

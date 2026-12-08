@@ -19,6 +19,12 @@ Analyse de l'intégralité du code : `src/` (pages, composants, contextes, hooks
 > (code-splitting : bundle principal 1,38 Mo → 0,50 Mo), 4.25 (tests `npm test`
 > sur calculs.js, exécutés en CI). Grand Livre : signes/total par point de vue.
 >
+> **Sécurité (décembre 2026)** : CSP stricte + HSTS + COOP (vercel.json, testée
+> sur toutes les pages), /api en GET seul avec paramètres en liste blanche
+> (anti contournement de cache), liens RSS/favoris filtrés (http/https),
+> stockage : liste publique fermée + formats/poids imposés (migration 010),
+> CI en lecture seule, Dependabot. Dépendances de production : 0 vulnérabilité.
+>
 > ⚠️ Note bundle : le « 457 KB » mesuré initialement était un artefact de build
 > sans variables d'env (l'ancien `throw` rendait le code mort). En conditions
 > réelles le bundle principal fait ~1,7 MB avant comme après les corrections —

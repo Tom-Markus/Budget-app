@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { Star } from 'lucide-react'
+import { urlSure } from '../../lib/urlSure'
 
 function tempsRelatif(dateStr) {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -57,7 +58,7 @@ function CarteArticle({ article, index, isSaved, onToggleSave }) {
 
       {/* Lien principal (index + titre + meta) */}
       <a
-        href={article.url}
+        href={urlSure(article.url)}
         target="_blank"
         rel="noopener noreferrer"
         className="flex flex-1 min-w-0 gap-3.5"
@@ -189,7 +190,7 @@ function CarteArticleFavori({ article, index, onToggleSave }) {
       transition={{ duration: 0.25, delay: index * 0.05, ease: [0.32, 0.72, 0, 1] }}
     >
       <a
-        href={article.url}
+        href={urlSure(article.url)}
         target="_blank"
         rel="noopener noreferrer"
         className="flex flex-1 min-w-0 gap-2.5"

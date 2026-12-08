@@ -1,0 +1,17 @@
+# Mises à jour automatiques : Dependabot ouvre une pull request quand une
+# dépendance (npm) ou une action GitHub a une nouvelle version — en priorité
+# les correctifs de sécurité. Rien n'est fusionné sans ton accord.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dependances-dev:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

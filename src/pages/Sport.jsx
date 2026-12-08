@@ -747,7 +747,7 @@ function ModalExercice({ ex, nomCle, couleur, onClose, customImage, isUploading,
 
   const photoBouton = (
     <>
-      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" className="hidden" onChange={handleFileChange} />
       <button
         onClick={() => !isUploading && fileInputRef.current?.click()}
         disabled={isUploading}
@@ -1474,8 +1474,9 @@ export default function Sport() {
       showToast({ type: 'erreur', message: 'Image trop lourde (max 10 Mo).', duration: 3000 })
       return
     }
-    if (!file.type.startsWith('image/')) {
-      showToast({ type: 'erreur', message: 'Le fichier doit être une image.', duration: 3000 })
+    // Formats photo uniquement : le SVG est exclu car il peut contenir du code
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'].includes(file.type)) {
+      showToast({ type: 'erreur', message: 'Format non accepté (JPEG, PNG, WebP, GIF ou HEIC).', duration: 3000 })
       return
     }
     setUploading(exerciseName)

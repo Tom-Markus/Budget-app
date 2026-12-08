@@ -1,6 +1,8 @@
 // Vercel serverless — proxy Yahoo Finance pour les indices boursiers
 // CAC 40 (^FCHI), S&P 500 (^GSPC), BEL 20 (^BFX) bloquent les requêtes CORS navigateur.
+import { refuserRequete } from './_securite.js'
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, [])) return
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
 
   const TICKERS = { cac40: '^FCHI', sp500: '^GSPC', bel20: '^BFX', oil: 'CL=F', brent: 'BZ=F' }

@@ -1,6 +1,7 @@
 // Vercel serverless — proxy CoinGecko historique (market_chart + OHLC) avec cache
 // Évite que les appels directs depuis le navigateur épuisent le rate-limit CoinGecko
 // et cassent les compteurs de prix temps réel de la page.
+import { refuserRequete } from './_securite.js'
 
 const ALLOWED_COINS = new Set([
   'bitcoin', 'ethereum', 'solana', 'ripple', 'binancecoin', 'pax-gold', 'avalanche-2',
@@ -11,6 +12,7 @@ const TF_DAYS = { '24h': 1, '7j': 7, '3M': 90, '1A': 365, '5A': 1825 }
 const CACHE_S = { '24h': 300, '7j': 3600, '3M': 86400, '1A': 86400, '5A': 86400 }
 
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, ['coinId', 'tf', 'type'])) return
 
   const { coinId, tf, type } = req.query
 

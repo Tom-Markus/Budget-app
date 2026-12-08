@@ -1,6 +1,8 @@
 // Vercel serverless — proxy Alpha Vantage FX_DAILY pour EUR/USD
 // La clé API est dans ALPHA_VANTAGE_KEY (pas de préfixe VITE_) : jamais exposée au client.
+import { refuserRequete } from './_securite.js'
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, [])) return
   res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=1800')
 
   const key = process.env.ALPHA_VANTAGE_KEY

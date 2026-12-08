@@ -1,6 +1,8 @@
 // Vercel serverless — proxy Frankfurter (Bundesbank) pour les taux EUR
 // Frankfurter bloque les requêtes CORS depuis le navigateur.
+import { refuserRequete } from './_securite.js'
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, [])) return
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=7200')
 
   try {

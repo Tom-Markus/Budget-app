@@ -1,4 +1,5 @@
 // Vercel serverless — historique Yahoo Finance pour indices et actions
+import { refuserRequete } from './_securite.js'
 const YF_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -25,6 +26,7 @@ const TF_YF = {
 const round2 = v => v != null ? Math.round(v * 100) / 100 : null
 
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, ['symbol', 'tf'])) return
 
   const { symbol, tf = '7j' } = req.query
 

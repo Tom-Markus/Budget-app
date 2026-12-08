@@ -1,5 +1,6 @@
 // Vercel serverless — proxy RSS multi-sources par catégorie
 // Fetche tous les flux en parallèle, trie par date, renvoie les N plus récents.
+import { refuserRequete, urlSure } from './_securite.js'
 
 const FEEDS = {
   business: [
@@ -238,11 +239,14 @@ async function parseFeed({ url, source }, isAICategory = false) {
     const pubDate = extractTag(chunk, 'pubDate')
       || extractTag(chunk, 'published')
       || extractTag(chunk, 'updated')
-    if (title && link) {
+    // Lien vérifié : uniquement http(s) — un flux compromis ne doit pas
+    // pouvoir glisser un lien « javascript: » dans l'app
+    const lienSur = link ? urlSure(decodeEntities(link)) : null
+    if (title && lienSur) {
       const cleanTitle = decodeEntities(title)
       items.push({
         title:       cleanTitle,
-        url:         decodeEntities(link),
+        url:         lienSur,
         source,
         publishedAt: pubDate || new Date().toISOString(),
         importance:  scoreImportance(cleanTitle, source, isAICategory),
@@ -253,6 +257,7 @@ async function parseFeed({ url, source }, isAICategory = false) {
 }
 
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, ['category'])) return
   res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=900')
 
   const { category } = req.query

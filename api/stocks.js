@@ -1,5 +1,6 @@
 // Vercel serverless — prix temps réel actions via Yahoo Finance
 // NVDA, TSLA, AAPL, ORCL, MSFT, META
+import { refuserRequete } from './_securite.js'
 const YF_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -11,6 +12,7 @@ const YF_HEADERS = {
 const TICKERS = { nvda: 'NVDA', tsla: 'TSLA', aapl: 'AAPL', orcl: 'ORCL', msft: 'MSFT', meta: 'META' }
 
 export default async function handler(req, res) {
+  if (refuserRequete(req, res, [])) return
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
 
   const fetches = Object.entries(TICKERS).map(async ([key, ticker]) => {
