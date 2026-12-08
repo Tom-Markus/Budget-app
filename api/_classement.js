@@ -22,7 +22,7 @@ export const SEUIL_IMPORTANT = 38
 // Les nombres sont préservés : « 1,200 » → « 1200 », « $1.2bn » intact.
 export function normaliser(titre) {
   return ' ' + String(titre ?? '')
-    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[’‘`´]/g, "'")
     .replace(/'s\b/g, '')
@@ -40,7 +40,7 @@ export function normaliser(titre) {
 const SIGNAUX = [
   // Conflits & sécurité
   [/\b(invades?|invaded|invasion|annex(es|ed|ation)?)\b/,                     40, 'conflit', 'invasion'],
-  [/(?<!price |culture |console |bidding |talent |format |star |streaming |browser |flame |cola |turf |words? )\bwars?\b/, 30, 'conflit', 'guerre'],
+  [/(?<!price |culture |console |bidding |talent |format |star |streaming |browser |flame |cola |turf |words? )\bwars?\b(?! of words)/, 30, 'conflit', 'guerre'],
   [/\b(air ?strikes?|drone (strikes?|attacks?)|missile(s| strikes?| attacks?)?|bombing|bombard\w*|shelling|rockets? fire)\b/, 32, 'conflit', 'frappes'],
   [/\b(strikes?|struck)\b/,                                                    16, 'conflit', 'frappe / grève'],
   [/\b(ceasefire|truce|peace (deal|talks|plan|agreement|accord))\b/,          30, 'conflit', 'cessez-le-feu'],
@@ -53,6 +53,8 @@ const SIGNAUX = [
   [/\bshooting\b/,                                                             16, 'conflit', 'fusillade'],
   [/\b(hostages?|kidnapp\w*|abduct\w*)\b/,                                     24, 'conflit', 'otages'],
   [/\b(genocide|war crimes?|massacre|ethnic cleansing|atrocit\w*)\b/,          38, 'conflit', 'crimes de guerre'],
+  [/\b(escalat\w*|expels?|expelled|seizes?|seized)\b/,                           18, 'conflit', 'escalade'],
+  [/\b(freed|rescued|released hostages?)\b/,                                   14, 'conflit', 'libération'],
   [/\bsanctions?\b/,                                                           24, 'conflit', 'sanctions'],
   [/\b(protests?|protesters|riots?|unrest|uprising|crackdown)\b/,              18, 'conflit', 'manifestations'],
   [/\b(thousands|tens of thousands|hundreds of thousands|millions) (of \w+ )?(protest\w*|march\w*|rall(y|ies|ied)|flee|fled|evacuat\w*|displaced|without power|at risk|face|facing|need)\b/, 28, 'catastrophe', 'population touchée'],
@@ -63,6 +65,7 @@ const SIGNAUX = [
   [/\b(storms?|hurricane|typhoon|cyclone|tornado(es)?|floods?|flooding|wildfires?|heatwave|landslides?|volcan\w*|eruption)\b/, 24, 'catastrophe', 'catastrophe naturelle'],
   [/\b(famine|starvation)\b/,                                                  32, 'catastrophe', 'famine'],
   [/\b(plane crash|air crash|derail\w*|explosion|blast|building collapse)\b/,  22, 'catastrophe', 'accident'],
+  [/\b(crisis|crises|emergency)\b/,                                           16, 'politique', 'crise'],
   [/\bstate of emergency\b/,                                                   32, 'catastrophe', "état d'urgence"],
 
   // Santé
@@ -96,10 +99,11 @@ const SIGNAUX = [
   [/\b(raises?|raised|raising) [$€£]|\b(funding round|seed round|series [a-f])\b/, 14, 'entreprises', 'levée de fonds'],
   [/\b(bankrupt\w*|insolven\w*|chapter 11|(goes|enters|collapses?) into administration|collapses?|collapsed)\b/, 34, 'entreprises', 'faillite / effondrement'],
   [/\b(layoffs?|lay(s|ing)? off|laid off|job cuts|cuts? \d+ jobs|axes? \d+ jobs|\d+ jobs (at risk|cut|lost)|redundanc\w*)\b/, 24, 'entreprises', 'licenciements'],
-  [/\b(resigns?|resigned|resignation|steps? down|stepped down|ousted|sacked|quits)\b/, 24, 'politique', 'démission'],
+  [/\b(resigns?|resigned|resignation|steps? down|stepped down|ousted|sacked|quits|fires (its |the )?(ceo|chief|boss|head))\b/, 24, 'politique', 'démission'],
   [/\b(profit warning|(beats?|miss(es|ed)?) (expectations|estimates|forecasts)|record (profits?|revenue|sales|loss))\b/, 18, 'entreprises', 'résultats'],
   [/\b(profits?|revenue|earnings|quarterly results)\b/,                        8, 'entreprises', 'résultats'],
   [/\b(recalls?|recalled)\b/,                                                  16, 'entreprises', 'rappel produit'],
+  [/\b(shuts? down|shut down|shutting down|closes? (all|its))\b/,              16, 'entreprises', 'fermeture'],
   [/\b(outage|goes down|went down)\b/,                                         20, 'tech', 'panne'],
 
   // Justice & régulation
@@ -122,7 +126,7 @@ const SIGNAUX = [
 
   // Tech & IA
   [/\b(launch(es|ed)?(?! (an? )?(\w+ )?(attacks?|strikes?|offensive|missiles?|drones?|rockets?|invasion|raids?))|unveil(s|ed)?|releases?|released|introduc(es|ed|ing)|debuts?|rolls? out|rolled out|announces?|announced|ships)\b/, 16, 'tech', 'lancement'],
-  [/\b(gpt|claude|gemini|llama|grok|mistral|deepseek|qwen|sora|veo|kimi|phi)\s?(\d+(\.\d+)?|r\d|v\d)\b|\bo[1-9]( mini| pro)?\b/, 24, 'tech', 'nouveau modèle IA'],
+  [/\b(gpt|claude|gemini|llama|grok|mistral|deepseek|qwen|sora|veo|kimi|phi)\s?(\d+(\.\d+)?|r\d|v\d)\b|\bo[1345]( mini| pro)?\b/, 24, 'tech', 'nouveau modèle IA'],
   [/\b(open sources?|open sourced|open weights?|open model)\b/,                16, 'tech', 'open source'],
   [/\b(agi|superintelligence|frontier model)\b/,                               20, 'tech', 'IA de pointe'],
   [/\b(benchmarks?|state of the art|outperforms?|surpasses)\b/,                12, 'tech', 'performance'],
@@ -170,26 +174,34 @@ const ENTITES = [
   { re: /\b(taiwan|taiwanese|north korea|kim jong)\b/, poids: 20, groupe: 'asie-tensions' },
   { re: /\b(france|french|macron|paris|germany|german|berlin|merz|britain|british|london|starmer|italy|spain|poland|netherlands|dutch)\b/, poids: 14, groupe: 'europe-pays' },
   { re: /\b(UK)\b/, brut: true, poids: 14, groupe: 'europe-pays' },
+  { re: /\b(islamic state|isis|al qaeda|al shabaab|boko haram|houthis?)\b/, poids: 18, groupe: 'terrorisme' },
   { re: /\b(india|indian|modi|japan|japanese|pakistan|syria|turkey|saudi|venezuela|sudan|lebanon|yemen|afghanistan|taliban|mexico|canada|brazil)\b/, poids: 12, groupe: 'monde-pays' },
 
   // IA
   { re: /\b(openai|chatgpt|sam altman|gpt\s?\d*|sora)\b/, poids: 22, groupe: 'openai' },
   { re: /\b(anthropic|claude)\b/, poids: 22, groupe: 'anthropic' },
   { re: /\b(deepmind|gemini)\b/, poids: 22, groupe: 'google' },
-  { re: /\b(deepseek|mistral|xai|grok|meta ai|llama|hugging face|perplexity|qwen|alibaba)\b/, poids: 16, groupe: 'ia-autres' },
+  { re: /\b(deepseek|mistral|xai|grok|meta ai|llama|hugging face|perplexity|qwen|alibaba|midjourney|stability ai)\b/, poids: 16, groupe: 'ia-autres' },
 
   // Big tech & marchés
   { re: /\b(nvidia|jensen huang)\b/, poids: 22, groupe: 'nvidia' },
   { re: /\b(apple|iphone|tim cook)\b/, poids: 20, groupe: 'apple' },
-  { re: /\b(microsoft|satya nadella|azure|windows)\b/, poids: 20, groupe: 'microsoft' },
+  { re: /\b(microsoft|satya nadella|azure)\b/, poids: 20, groupe: 'microsoft' },
   { re: /\b(google|alphabet|sundar pichai|youtube)\b/, poids: 20, groupe: 'google' },
-  { re: /\b(amazon|aws)\b/, poids: 18, groupe: 'amazon' },
-  { re: /\b(meta|facebook|instagram|whatsapp|zuckerberg)\b/, poids: 18, groupe: 'meta' },
+  // « Windows » (produit) seulement avec majuscule : « smash windows » ≠ Microsoft
+  { re: /\bWindows\b/, brut: true, poids: 20, groupe: 'microsoft' },
+  // ni la forêt amazonienne, ni une méta-analyse
+  { re: /\b(amazon(?! (rainforest|river|basin|forest|jungle|region|tribe))|aws)\b/, poids: 18, groupe: 'amazon' },
+  { re: /\b(meta(?! analys\w*)|facebook|instagram|whatsapp|zuckerberg)\b/, poids: 18, groupe: 'meta' },
   { re: /\b(tesla|elon musk|musk|spacex|starlink)\b/, poids: 18, groupe: 'musk' },
-  { re: /\b(tsmc|asml|intel|amd|samsung|arm|qualcomm|broadcom)\b/, poids: 14, groupe: 'semi' },
+  { re: /\b(tsmc|asml|intel|amd|samsung|qualcomm|broadcom)\b/, poids: 14, groupe: 'semi' },
+  { re: /\bArm\b/, brut: true, poids: 14, groupe: 'semi' },
   { re: /\b(bitcoin|ethereum)\b/, poids: 14, groupe: 'crypto' },
-  { re: /\b(boeing|airbus|volkswagen|stellantis|bp|shell|exxon|jpmorgan|goldman sachs|blackrock|berkshire)\b/, poids: 12, groupe: 'grandes-entreprises' },
-  { re: /\b(nasa|esa)\b/, poids: 12, groupe: 'spatial' },
+  { re: /\b(boeing|airbus|volkswagen|stellantis|exxon|jpmorgan|goldman sachs|blackrock|berkshire)\b/, poids: 12, groupe: 'grandes-entreprises' },
+  // « shell » (obus) et « bp » en minuscules sont ambigus
+  { re: /\b(BP|Shell)\b/, brut: true, poids: 12, groupe: 'grandes-entreprises' },
+  { re: /\bnasa\b/, poids: 12, groupe: 'spatial' },
+  { re: /\bESA\b/, brut: true, poids: 12, groupe: 'spatial' },
 ]
 
 // ── Pénalités : formats et thèmes qui ne sont pas de « l'actualité forte » ─
@@ -217,7 +229,7 @@ const PENALITES_BRUTES = [
 // Promotions : jamais de pastille, rangées en bas.
 // « deal » seul est exclu (trade deal, peace deal…) : seulement ses formes
 // commerciales (« best deals », « deal of the day », « 30% off »…).
-const PROMO_RE = /\b(prime (big deal )?day|black friday|cyber monday|best \w* ?deals|deals? (on|of the day|alert)|early deals|\d+ deals|\d+% off|save \$?\d+|flash sale|on sale|coupons?|promo codes?|gift guides?|best (\w+ ){0,3}(to buy|for \d{4}|of \d{4}|under \$?\d+)|buying guide)\b/
+const PROMO_RE = /\b(prime (big deal )?day|black friday|cyber monday|best \w* ?deals|deals? (on|of the day|alert)|early deals|(up to |save )\d+% off|\d+% off (at|with|code|coupon|everything|sitewide)|save (up to )?[$€£]\d+|flash sale|coupons?|promo codes?|gift guides?|best (\w+ ){0,3}(to buy|for \d{4}|of \d{4}|under \$?\d+)|buying guide)\b/
 
 // Rubriques identifiables dans l'URL (plus fiable que le titre)
 const URL_RUBRIQUES = [
@@ -225,7 +237,7 @@ const URL_RUBRIQUES = [
   [/\/(lifeandstyle|fashion|food|travel|tv-and-radio|film|music|books|games|culture|stage|artanddesign|wellness|gear\/review)\//, 25, 'rubrique loisirs'],
   [/\/(commentisfree|opinion|podcasts?|newsletters?)\//, 14, 'opinion / podcast'],
   [/\/(gallery|video|videos|av|in-pictures)\//, 10, 'vidéo / photo'],
-  [/\/(review|reviews|best-|deals?)[/-]/, 30, 'test / bons plans'],
+  [/\/(reviews?\/|best-|deals?[/-])/, 30, 'test / bons plans'],
 ]
 const URL_LIVE = /\/(live|live-news)\//
 
@@ -271,7 +283,7 @@ const MOTS_NOMBRE = { dozens: 24, scores: 24, hundreds: 200, thousands: 2000, mi
 export function victimes(t) {
   let max = 0
   const nb = s => MOTS_NOMBRE[s] ?? parseInt(s, 10)
-  const morts = /\b(\d+|dozens|scores|hundreds|thousands)\s+(?:\w+\s+){0,2}?(?:are\s+|were\s+|have been\s+)?(killed|dead|die|died|dies|deaths|feared dead)\b/g
+  const morts = /\b(\d+|dozens|scores|hundreds|thousands)\s+(?:\w+\s+){0,2}?(?:are\s+|were\s+|have been\s+)?(killed|dead|die|died|deaths|feared dead)\b/g
   const tue   = /\bkill(?:s|ing|ed)?\s+(?:at least\s+|more than\s+|over\s+)?(\d+|dozens|scores|hundreds|thousands)\b/g
   const bless = /\b(\d+|dozens|hundreds|thousands)\s+(?:\w+\s+){0,2}?(?:are\s+|were\s+)?(injured|wounded|hurt)\b/g
   for (const m of t.matchAll(morts)) max = Math.max(max, nb(m[1]))
@@ -309,7 +321,7 @@ function pointsPersonnesTouchees(t) {
 }
 
 // Annonce au conditionnel / au futur : moins solide qu'un fait accompli
-const SPECULATIF_RE = /\b(to meet|plans? to|planning to|could|may|might|considers?|considering|weighs?|weighing|mulls?|expected to|threatens? to|proposes?|calls for|urges?|eyes|in talks to|seeks? to)\b/
+const SPECULATIF_RE = /\b(to meet|plans? to|planning to|could|might|considers?|considering|weighs?|weighing|mulls?|expected to|threatens? to|proposes?|calls for|urges?|eyes|in talks to|seeks? to)\b/
 
 // « Ukraine war: The farmers… » : le préfixe est une étiquette de rubrique.
 // Un signal présent UNIQUEMENT dans l'étiquette compte moins que s'il
@@ -354,10 +366,12 @@ export function scorerTitre(titre, { categorie = 'world', source = '', url = '' 
     const coef = re.test(tCorps) ? 1 : (etiquette && re.test(tEtiquette) ? POIDS_ETIQUETTE : 0)
     if (coef) touches.push({ v: poids * coef * (familles[famille] ?? 1), raison })
   }
-  const nVictimes = victimes(t)
+  // « Gene Smith, 85, dies » : un âge entre virgules n'est pas un bilan
+  const nVictimes = victimes(normaliser(String(titre).replace(/,\s*\d{1,3}\s*,/g, ',')))
   if (nVictimes > 0) touches.push({ v: 20 * (familles.conflit ?? 1), raison: 'victimes' })
   touches.sort((a, b) => b.v - a.v)
-  const speculatif = SPECULATIF_RE.test(t)
+  // « may » minuscule dans le titre original = verbe ; « May » = le mois
+  const speculatif = SPECULATIF_RE.test(t) || /\bmay\b/.test(String(titre))
   const signal = Math.min(65, cumulDegressif(touches.map(x => x.v)) * (speculatif ? 0.85 : 1))
 
   // Entités (un seul compte par groupe, le plus lourd)

@@ -249,3 +249,51 @@ test('/api/news : parse RSS + Atom, classe, renvoie le nouveau format', async ()
     globalThis.fetch = fetchOrigine
   }
 })
+
+// ── Régressions trouvées à la relecture ───────────────────────────────────
+
+test('un âge n\'est pas un bilan (« Actor, 85, dies »), un vrai bilan oui', () => {
+  assert.equal(niveau('Hollywood actor Gene Smith, 85, dies'), null)
+  assert.equal(niveau('Veteran broadcaster, 91, has died'), null)
+  assert.equal(niveau('At least 40 people died in the fire, officials say'), 'high')
+})
+
+test('des infos réelles ne sont plus cachées comme promotions', () => {
+  assert.equal(scorerTitre('Government deal to save 2,000 jobs at steel plant', { categorie: 'business' }).promo, false)
+  assert.equal(scorerTitre('Nvidia shares now 20% off their record high', { categorie: 'business' }).promo, false)
+  assert.equal(scorerTitre('Save up to 40% off at Currys this weekend', { categorie: 'business' }).promo, true)
+})
+
+test('homonymes : méta-analyse, forêt amazonienne, fenêtres, opérateur O2', () => {
+  assert.equal(
+    scorerTitre('Meta-analysis links ultra-processed food to cancer', { categorie: 'science' }).score,
+    scorerTitre('Analysis links ultra-processed food to cancer', { categorie: 'science' }).score,
+  )
+  assert.equal(
+    scorerTitre('Amazon rainforest emissions hit record high', { categorie: 'science' }).score,
+    scorerTitre('Rainforest emissions hit record high', { categorie: 'science' }).score,
+  )
+  assert.equal(scorerTitre('Rioters smash windows in Dublin').score, scorerTitre('Rioters smash doors in Dublin').score)
+  assert.ok(!scorerTitre('O2 network outage hits millions of customers', { categorie: 'business' }).raisons.includes('nouveau modèle IA'))
+  assert.ok(scorerTitre('OpenAI releases o3', { categorie: 'ai' }).raisons.includes('nouveau modèle IA'))
+})
+
+test('« in May » (le mois) n\'est pas du conditionnel', () => {
+  assert.equal(niveau('UK inflation rose in May to 3.4%', 'business'), 'high')
+  assert.ok(scorerTitre('Fed may cut rates next month', { categorie: 'business' }).score
+    < scorerTitre('Fed cuts rates', { categorie: 'business' }).score)
+})
+
+test('vocabulaire de l\'ancien algorithme conservé (groupes terroristes, « crisis »)', () => {
+  assert.equal(niveau('Islamic State claims deadly attack in Mozambique'), 'high')
+  assert.ok(scorerTitre('Energy crisis deepens', { categorie: 'business' }).raisons.includes('crise'))
+})
+
+test('« war of words » n\'est pas une guerre', () => {
+  assert.equal(niveau('Russia and Ukraine in war of words over grain'), null)
+})
+
+test('URL « /best-… » reconnue comme guide d\'achat', () => {
+  assert.ok(scorerTitre('The best Samsung phones', { categorie: 'technology', url: 'https://www.wired.com/story/best-samsung-phones/' })
+    .raisons.includes('− test / bons plans'))
+})
