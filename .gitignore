@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .env
 NOTES.md
+
+# Dossiers de travail temporaires des sessions Claude Code (jamais versionnés)
+.claude/worktrees/
