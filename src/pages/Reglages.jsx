@@ -9,7 +9,6 @@ import { useState, useRef, useMemo, useEffect } from 'react'
 import { LogOut, Download, Upload, FileJson, FileText, RotateCcw, Sun, Moon, TrendingUp, Layers, Calendar, Wallet, ArrowDownCircle, ArrowUpCircle, Activity, Smartphone, PiggyBank } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useApp } from '../hooks/useApp'
-import { MESSAGE_LECTURE_SEULE } from '../contexts/AppContext'
 import { useToast } from '../hooks/useToast'
 import { useTheme } from '../hooks/useTheme'
 import PopupConfirmation from '../components/PopupConfirmation'
@@ -45,7 +44,7 @@ function BoutonReglage({ onClick, disabled, children, icon: Icon, danger }) {
 
 export default function Reglages() {
   const { user, logout } = useAuth()
-  const { envelopes, mouvements, soldeDe, patrimoine, horsLigne } = useApp()
+  const { envelopes, mouvements, soldeDe, patrimoine } = useApp()
   const { showToast } = useToast()
   const { theme, toggleTheme } = useTheme()
 
@@ -156,10 +155,6 @@ export default function Reglages() {
     const file = e.target.files?.[0]
     e.target.value = '' // permet de re-choisir le même fichier
     if (!file) return
-    if (horsLigne) {
-      showToast({ message: MESSAGE_LECTURE_SEULE, type: 'erreur', duration: 3500 })
-      return
-    }
     try {
       const data = await lireFichierJson(file)
       validerImport(data)
@@ -171,11 +166,6 @@ export default function Reglages() {
 
   const confirmerReset = async () => {
     if (resetLoading) return
-    if (horsLigne) {
-      setResetPopup(false)
-      showToast({ message: MESSAGE_LECTURE_SEULE, type: 'erreur', duration: 3500 })
-      return
-    }
     setResetLoading(true)
     try {
       await remettreAZero(user.id)
@@ -189,11 +179,6 @@ export default function Reglages() {
 
   const confirmerImport = async () => {
     if (!importEnAttente || importLoading) return
-    if (horsLigne) {
-      setImportEnAttente(null)
-      showToast({ message: MESSAGE_LECTURE_SEULE, type: 'erreur', duration: 3500 })
-      return
-    }
     setImportLoading(true)
     try {
       await appliquerImport(importEnAttente, user.id)

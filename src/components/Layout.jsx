@@ -16,8 +16,6 @@ import { useEffect, useState } from 'react'
 import Navbar from './Navbar'
 import MetaballFond from './MetaballFond'
 import CurseurDore from './CurseurDore'
-import { CloudOff } from 'lucide-react'
-import { useApp } from '../hooks/useApp'
 
 const PAGE_TO_URL = {
   accueil: '/',
@@ -76,7 +74,6 @@ export default function Layout() {
           isOnline={isOnline}
           currentDate={today}
         />
-        <BanniereHorsLigne />
         {/*
           pb-[calc(60px+env(safe-area-inset-bottom,0px))] : sur mobile, la bottom nav
           fixe de 60px masquerait le bas du contenu sans ce padding compensatoire.
@@ -96,35 +93,6 @@ function ChargementPage() {
   return (
     <div className="flex justify-center py-24" role="status" aria-label="Chargement de la page">
       <span className="w-6 h-6 rounded-full border-2 border-or/30 border-t-or animate-spin" />
-    </div>
-  )
-}
-
-/** Bandeau affiché tant que le budget est en lecture seule (pas de réseau). */
-function BanniereHorsLigne() {
-  const { horsLigne, derniereSync } = useApp()
-  if (!horsLigne) return null
-  const date = derniereSync
-    ? new Intl.DateTimeFormat('fr-BE', {
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-      }).format(new Date(derniereSync))
-    : null
-  return (
-    <div
-      role="status"
-      className="container-page pt-4"
-    >
-      <div
-        className="flex items-center gap-2.5 px-4 py-2.5 rounded-md text-sm text-encre-secondaire border"
-        style={{ background: 'var(--velin-fonce)', borderColor: 'var(--border-doux)' }}
-      >
-        <CloudOff size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-        <span>
-          <strong className="font-medium text-encre">Hors connexion</strong>
-          {' — '}budget en lecture seule
-          {date && <span className="text-encre-tertiaire"> · données du {date}</span>}
-        </span>
-      </div>
     </div>
   )
 }
