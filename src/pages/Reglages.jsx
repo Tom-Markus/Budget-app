@@ -70,8 +70,8 @@ export default function Reglages() {
     const nbMoisActifs = new Set(actifs.map(m => m.created_at.slice(0, 7))).size
 
     // Cumuls financiers
-    const totalRevenu  = actifs.filter(m => m.type === 'income').reduce((s, m) => s + (m.amount ?? 0), 0)
-    const totalDepense = actifs.filter(m => m.type === 'spend').reduce((s, m) => s + (m.amount ?? 0), 0)
+    const totalRevenu  = actifs.filter(m => m.type === 'income').reduce((s, m) => s + Number(m.amount ?? 0), 0)
+    const totalDepense = actifs.filter(m => m.type === 'spend').reduce((s, m) => s + Number(m.amount ?? 0), 0)
 
     // Taux d'épargne : (revenu - dépense) / revenu
     const tauxEpargne = totalRevenu > 0

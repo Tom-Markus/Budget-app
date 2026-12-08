@@ -97,8 +97,9 @@ export function calculerSoldes(envelopes, mouvements, clipper = true) {
     }
 
     // Les enveloppes normales peuvent être en négatif (découvert temporaire,
-    // renfloué plus tard par une allocation), et donc le Patrimoine aussi.
-    // Créances et épargne restent clippées à 0.
+    // renfloué plus tard par une allocation). Le Patrimoine, lui, ne peut pas
+    // l'être (bloqué à la dépense) : on ne le clippe pas pour ne jamais
+    // masquer une incohérence. Créances et épargne restent clippées à 0.
     s = auCentime(s)
     if (clipper && s < 0 && env.type !== 'normal' && env.type !== 'total') s = 0
     soldes.set(envId, s)
@@ -165,7 +166,7 @@ export function simulerAnnulationSure(envId, envelopes, mouvements) {
     return { ok: false, raison: `Annulation impossible : « à répartir » tomberait à ${arBrut.toFixed(2)} €.` }
   }
   for (const e of envelopes) {
-    if (e.type === 'normal' || e.type === 'total') continue // découvert autorisé (« à répartir » vérifié ci-dessus)
+    if (e.type === 'normal') continue // découvert autorisé sur les enveloppes (pas sur le Patrimoine)
     const s = soldesBruts.get(e.id) ?? 0
     if (s < 0) {
       return { ok: false, raison: `Annulation impossible : « ${e.title} » tomberait à ${s.toFixed(2)} €.` }

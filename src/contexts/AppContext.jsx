@@ -182,7 +182,12 @@ export function AppProvider({ children }) {
 
     depenser: (envId, montant, note) =>
       wrap(envId, async () => {
-        // Pas de plafond : une dépense peut faire passer l'enveloppe en négatif.
+        // Une enveloppe peut passer en négatif, mais pas le Patrimoine :
+        // impossible de dépenser plus que tout ce qu'on possède.
+        const patrimoineDispo = patrimoine ? soldeDe(patrimoine.id) : 0
+        if (montant > patrimoineDispo + EPSILON) {
+          throw new Error(`Montant trop élevé : ton patrimoine total n'est que de ${formatEuros(patrimoineDispo)}.`)
+        }
         await mutations.depenser(envId, montant, note)
       }),
 

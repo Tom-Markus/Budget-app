@@ -11,6 +11,14 @@
  *   - famille de type (reçus / dépenses / allocations / créances)
  *   - période (7J / 30J / 3M / TOUT)
  *
+ * Signes et total — tout dépend du POINT DE VUE :
+ *   - vue globale / Patrimoine : seul l'argent qui entre (reçu) ou sort
+ *     (dépense) compte. Allocations, retours et créances sont des
+ *     déplacements internes → affichés en neutre, comptés 0 dans le total.
+ *   - vue d'une enveloppe : allocation +, retour −, dépense − (ses
+ *     sous-enveloppes incluses) → le total = variation de son solde.
+ *   - vue d'une créance : prêt +, remboursé − → variation de la dette.
+ *
  * Props :
  *   envelopes   — toutes les enveloppes (useApp)
  *   mouvements  — tous les mouvements (useApp) ; les annulés sont exclus ici
@@ -18,7 +26,8 @@
  */
 import { useState, useMemo } from 'react'
 import { Search } from 'lucide-react'
-import { formatEurosSigne, parseMontant } from '../lib/formatters'
+import { formatEuros, formatEurosSigne, parseMontant } from '../lib/formatters'
+import { descendantsIds } from '../lib/calculs'
 
 const PERIODES = [
   { id: '7J', jours: 7 },
@@ -27,7 +36,7 @@ const PERIODES = [
   { id: 'TOUT', jours: null },
 ]
 
-// Libellé, signe d'affichage (point de vue de l'enveloppe) et chip colorée
+// Libellé et chip colorée de chaque type de mouvement
 const TYPES_MOUVEMENT = {
   income:         { label: 'Reçu',       signe: +1, chip: 'bg-vert/10 text-vert' },
   spend:          { label: 'Dépense',    signe: -1, chip: 'bg-rouge/10 text-rouge' },
@@ -61,6 +70,28 @@ function matchFamille(type, famille) {
   return type === famille
 }
 
+/**
+ * Montant signé d'un mouvement selon le point de vue (null = neutre :
+ * déplacement interne qui ne change pas ce qu'on regarde).
+ */
+function montantSelonVue(m, vue) {
+  const a = Number(m.amount)
+  if (vue === 'normal') {
+    if (m.type === 'allocate') return a
+    if (m.type === 'spend' || m.type === 'unallocate') return -a
+    return null
+  }
+  if (vue === 'creance') {
+    if (m.type === 'creance_add') return a
+    if (m.type === 'creance_repaid') return -a
+    return null
+  }
+  // Vue globale ou Patrimoine : argent réellement entré / sorti
+  if (m.type === 'income') return a
+  if (m.type === 'spend') return -a
+  return null
+}
+
 // Lignes du journal, filtrées et triées (plus récent en premier)
 function construireLignes(envelopes, mouvements, { recherche, envFiltre, typeFiltre, periode }) {
   const envParId = new Map(envelopes.map(e => [e.id, e]))
@@ -70,12 +101,27 @@ function construireLignes(envelopes, mouvements, { recherche, envFiltre, typeFil
   const montantQ = parseMontant(recherche)
   const rechercheMontant = Number.isFinite(montantQ)
 
+  // Périmètre du filtre enveloppe
+  const envChoisie = envFiltre ? envParId.get(envFiltre) : null
+  const vue = envChoisie?.type === 'normal' ? 'normal'
+    : envChoisie?.type === 'creance' ? 'creance'
+    : 'global'
+  let dansPerimetre = () => true
+  if (envChoisie?.type === 'total') {
+    // Patrimoine : ses revenus + toutes les dépenses des enveloppes
+    dansPerimetre = m => (m.type === 'income' && m.envelope_id === envChoisie.id) || m.type === 'spend'
+  } else if (envChoisie) {
+    // Enveloppe : elle-même + toutes ses sous-enveloppes (même supprimées)
+    const ids = new Set([envChoisie.id, ...descendantsIds(envChoisie.id, envelopes)])
+    dansPerimetre = m => ids.has(m.envelope_id)
+  }
+
   return mouvements
     .filter(m => !m.is_undone)
     // Les comptes épargne sont indépendants : ils n'apparaissent pas au Grand Livre.
     .filter(m => m.type !== 'savings_add' && m.type !== 'savings_withdraw')
     .filter(m => cutoff === null || new Date(m.created_at).getTime() >= cutoff)
-    .filter(m => !envFiltre || m.envelope_id === envFiltre)
+    .filter(dansPerimetre)
     .filter(m => matchFamille(m.type, typeFiltre))
     .filter(m => {
       if (!q) return true
@@ -87,17 +133,16 @@ function construireLignes(envelopes, mouvements, { recherche, envFiltre, typeFil
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .map(m => {
       const meta = TYPES_MOUVEMENT[m.type]
+      const env = envParId.get(m.envelope_id)
       return {
         id: m.id,
         date: m.created_at,
         label: meta?.label ?? m.type,
         chip: meta?.chip ?? 'bg-velin-fonce text-encre-secondaire',
-        enveloppe: (() => {
-          const env = envParId.get(m.envelope_id)
-          if (!env) return 'Enveloppe supprimée'
-          return env.archived_at ? `${env.title} (supprimée)` : env.title
-        })(),
-        montant: (meta?.signe ?? 1) * Number(m.amount),
+        enveloppe: !env ? 'Enveloppe supprimée'
+          : env.archived_at ? `${env.title} (supprimée)` : env.title,
+        brut: Number(m.amount),
+        montant: montantSelonVue(m, vue),
         note: m.note,
       }
     })
@@ -145,7 +190,7 @@ export default function GrandLivre({ envelopes, mouvements }) {
   )
 
   const total = useMemo(
-    () => lignes.reduce((s, l) => s + l.montant, 0),
+    () => Math.round(lignes.reduce((s, l) => s + (l.montant ?? 0), 0) * 100) / 100 || 0,
     [lignes],
   )
 
@@ -256,10 +301,12 @@ export default function GrandLivre({ envelopes, mouvements }) {
                 </div>
                 <span
                   className={`font-sans font-medium text-sm tabular-nums shrink-0 ${
-                    l.montant >= 0 ? 'signal-positif' : 'signal-negatif'
+                    l.montant === null ? 'signal-neutre'
+                      : l.montant >= 0 ? 'signal-positif' : 'signal-negatif'
                   }`}
+                  title={l.montant === null ? 'Déplacement interne : ne change pas ce total' : undefined}
                 >
-                  {formatEurosSigne(l.montant)}
+                  {l.montant === null ? formatEuros(l.brut) : formatEurosSigne(l.montant)}
                 </span>
               </div>
             ))}
@@ -285,10 +332,10 @@ export default function GrandLivre({ envelopes, mouvements }) {
           {lignes.length} mouvement{lignes.length > 1 ? 's' : ''}
         </span>
         <span className="t-meta">
-          Total filtré{' '}:{' '}
+          {envFiltre ? 'Variation' : 'Entrées − dépenses'}{' '}:{' '}
           <span
             className={`font-sans font-medium tabular-nums ${
-              total >= 0 ? 'signal-positif' : 'signal-negatif'
+              total > 0 ? 'signal-positif' : total < 0 ? 'signal-negatif' : 'signal-neutre'
             }`}
           >
             {formatEurosSigne(total)}

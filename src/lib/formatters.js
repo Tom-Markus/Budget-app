@@ -60,9 +60,14 @@ export function parseMontant(raw) {
   let normalized
   if (cleaned.includes(',') && cleaned.includes('.')) {
     normalized = cleaned.replace(/\./g, '').replace(',', '.')
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    // Format belge sans décimales : « 1.234 » ou « 1.234.567 » → milliers
+    normalized = cleaned.replace(/\./g, '')
   } else {
     normalized = cleaned.replace(',', '.')
   }
+  // Refuse les formes ambiguës restantes (« 1,2,3 », « 1.2.3 »…)
+  if (!/^\d*\.?\d*$/.test(normalized) || normalized === '' || normalized === '.') return NaN
   const n = parseFloat(normalized)
   return Number.isFinite(n) ? n : NaN
 }
