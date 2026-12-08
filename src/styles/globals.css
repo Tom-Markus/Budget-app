@@ -159,7 +159,8 @@ a {
 
 /* Couleurs signal */
 .signal-positif { color: var(--vert); }
-.signal-zero, .signal-negatif { color: var(--rouge); }
+.signal-negatif { color: var(--rouge); }
+.signal-zero { color: var(--graphite); }
 .signal-neutre { color: var(--graphite); }
 
 /* Conteneur de page */
