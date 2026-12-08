@@ -14,6 +14,12 @@
  * ----------------------------------------------------------------------------
  */
 
+/** Arrondit au centime et élimine le « -0 » (résidus de flottants). */
+function auCentime(x) {
+  const r = Math.round(x * 100) / 100
+  return r === 0 ? 0 : r
+}
+
 function indexer(envelopes, mouvements) {
   const envParId = new Map()
   const enfantsDe = new Map()
@@ -90,6 +96,7 @@ export function calculerSoldes(envelopes, mouvements, clipper = true) {
 
     // Les enveloppes normales peuvent être en négatif (découvert temporaire,
     // renfloué plus tard par une allocation). Les autres types restent clippés.
+    s = auCentime(s)
     if (clipper && s < 0 && env.type !== 'normal') s = 0
     soldes.set(envId, s)
     return s
@@ -110,6 +117,7 @@ export function calculerARepartir(envelopes, mouvements, clipper = true) {
     else if (m.type === 'allocate')   r -= Number(m.amount)
     else if (m.type === 'unallocate') r += Number(m.amount)
   }
+  r = auCentime(r)
   return clipper ? Math.max(0, r) : r
 }
 

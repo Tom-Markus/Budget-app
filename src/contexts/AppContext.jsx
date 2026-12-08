@@ -306,6 +306,18 @@ export function AppProvider({ children }) {
         if (!env) throw new Error('Enveloppe introuvable.')
         const solde = soldeDe(envId)
         const aEnfants = aDesEnfants(envId)
+        // Une enveloppe en négatif ne peut pas être supprimée : ses dépenses
+        // partiraient avec elle (cascade) et le découvert « réapparaîtrait »
+        // comme de l'argent dans le Patrimoine.
+        const concernees = env.type === 'normal'
+          ? (aEnfants && modeAvecEnfants === 'promote' ? [] : [envId, ...descendantsIds(envId, envelopes)])
+          : []
+        const enNegatif = concernees
+          .map(id => envelopes.find(e => e.id === id))
+          .find(e => e && !aDesEnfants(e.id) && soldeDe(e.id) < 0)
+        if (enNegatif) {
+          throw new Error(`« ${enNegatif.title} » est en négatif (${formatEuros(soldeDe(enNegatif.id))}) : renfloue-la avant de la supprimer.`)
+        }
         await mutations.supprimerEnveloppe(env, solde, aEnfants, patrimoine?.id, modeAvecEnfants)
 
         // Mise à jour locale immédiate (ne dépend pas du temps réel) :
