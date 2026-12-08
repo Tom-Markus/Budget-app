@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { RefreshCw, Star } from 'lucide-react'
 import { BarChart2, Brain, Cpu, FlaskConical, Globe2 } from 'lucide-react'
 import { fetchNewsCategory, fetchMarkets, fetchStocks, clearNewsCache } from '../lib/newsApi'
+import { repartirArticles } from '../lib/repartitionNews'
 import { supabase } from '../lib/supabase'
 
 import { GrapheModal }      from '../components/news/GrapheModal'
@@ -101,9 +102,12 @@ export default function News() {
 
   const toggleSave = useCallback((article) => {
     setSavedArticles(prev => {
-      const next = prev.some(a => a.url === article.url)
-        ? prev.filter(a => a.url !== article.url)
-        : [...prev, article]
+      // Seulement l'essentiel : les favoris vivent dans user_metadata, qui
+      // voyage dans chaque jeton de session (score/raisons inutiles ici)
+      const { title, url, source, publishedAt } = article
+      const next = prev.some(a => a.url === url)
+        ? prev.filter(a => a.url !== url)
+        : [...prev, { title, url, source, publishedAt }]
       const ts = Date.now()
       // Persistance locale (instantanée)
       try {
@@ -138,7 +142,8 @@ export default function News() {
       if (results[i].status === 'fulfilled') data[cat.id] = results[i].value
       else errors[cat.id] = results[i].reason?.message || 'Erreur inconnue'
     })
-    setNewsData(data)
+    // Un article présent dans deux colonnes n'est gardé qu'une fois
+    setNewsData(repartirArticles(data))
     setNewsError(errors)
     setLastRefresh(new Date())
   }, [])

@@ -27,8 +27,13 @@ function setCache(key, data) {
   } catch { /* stockage plein/indisponible → pas de cache, pas grave */ }
 }
 
+// Préfixe versionné : un cache de l'ancien format (3 articles triés par
+// date) est ignoré au lieu d'être affiché après la mise à jour.
+const PREFIXE_CACHE_NEWS = 'rss2_'
+
 export function clearNewsCache() {
   ;['business', 'technology', 'science', 'world', 'ai'].forEach(c => {
+    sessionStorage.removeItem(`${PREFIXE_CACHE_NEWS}${c}`)
     sessionStorage.removeItem(`rss_${c}`)
   })
   ;['coingecko_markets', 'av_eurusd_daily', 'indices_stooq', 'indices_twelvedata', 'indices_yahoo', 'stocks_yahoo'].forEach(k =>
@@ -38,10 +43,11 @@ export function clearNewsCache() {
 
 // ── News — RSS via proxy Vercel /api/news ──────────────────────────────────
 // Le proxy fetch les flux BBC/TechCrunch côté serveur (pas de CORS),
-// parse le XML et renvoie du JSON. Même domaine → zéro restriction navigateur.
+// parse le XML, classe les articles par importance et renvoie du JSON.
+// Même domaine → zéro restriction navigateur.
 
 export async function fetchNewsCategory(category) {
-  const cacheKey = `rss_${category}`
+  const cacheKey = `${PREFIXE_CACHE_NEWS}${category}`
   const cached = getCached(cacheKey)
   if (cached) return cached
 
@@ -60,8 +66,11 @@ export async function fetchNewsCategory(category) {
     title:       a.title,
     url:         a.url,
     source:      a.source || 'Source',
-    publishedAt: a.publishedAt,
+    publishedAt: a.publishedAt ?? null,
     importance:  a.importance ?? null,
+    score:       typeof a.score === 'number' ? a.score : null,
+    sources:     Array.isArray(a.sources) ? a.sources : [a.source || 'Source'],
+    raisons:     Array.isArray(a.raisons) ? a.raisons : [],
   }))
 
   setCache(cacheKey, articles)

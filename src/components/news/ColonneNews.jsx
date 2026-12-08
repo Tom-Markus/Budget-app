@@ -3,7 +3,9 @@ import { Star } from 'lucide-react'
 import { urlSure } from '../../lib/urlSure'
 
 function tempsRelatif(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime()
+  const ts = dateStr ? new Date(dateStr).getTime() : NaN
+  if (Number.isNaN(ts)) return null
+  const diff = Math.max(0, Date.now() - ts)
   const h = Math.floor(diff / 3600000)
   const m = Math.floor(diff / 60000)
   if (h >= 48) return `${Math.floor(h / 24)}j`
@@ -39,7 +41,21 @@ function EtatErreur() {
   )
 }
 
+const LIBELLES_IMPORTANCE = {
+  critical: 'Actualité critique',
+  high:     'Actualité importante',
+}
+
 function CarteArticle({ article, index, isSaved, onToggleSave }) {
+  const temps = tempsRelatif(article.publishedAt)
+  const nbSources = article.sources?.length ?? 1
+  const libelle = LIBELLES_IMPORTANCE[article.importance] ?? 'Actualité'
+  // Infobulle : pourquoi cet article est classé là (score et raisons)
+  const explication = article.score != null
+    ? `${libelle} — importance ${article.score}/100`
+      + (article.raisons?.length ? ` · ${article.raisons.join(', ')}` : '')
+      + (nbSources > 1 ? `\nCouvert par : ${article.sources.join(', ')}` : '')
+    : libelle
   return (
     <motion.div
       className="group relative flex items-start gap-3.5 py-3.5 border-b border-encre/6 last:border-b-0
@@ -90,19 +106,29 @@ function CarteArticle({ article, index, isSaved, onToggleSave }) {
                       ? '0 0 6px var(--bordeaux-clair)'
                       : 'none',
                 }}
-                aria-label={
-                  article.importance === 'critical' ? 'Actualité critique' :
-                  article.importance === 'high'     ? 'Actualité importante' :
-                  'Actualité'
-                }
+                role="img"
+                aria-label={libelle}
+                title={explication}
               />
               <span className="text-[12px] text-encre-tertiaire font-sans font-medium truncate">
                 {article.source}
               </span>
-              <span className="text-encre-tertiaire/30 text-[11px]">·</span>
-              <span className="text-[12px] text-encre-tertiaire/60 font-sans shrink-0">
-                {tempsRelatif(article.publishedAt)}
-              </span>
+              {nbSources > 1 && (
+                <span
+                  className="text-[11px] text-encre-tertiaire/70 font-sans shrink-0"
+                  title={`Sujet couvert par : ${article.sources.join(', ')}`}
+                >
+                  +{nbSources - 1} source{nbSources > 2 ? 's' : ''}
+                </span>
+              )}
+              {temps && (
+                <>
+                  <span className="text-encre-tertiaire/30 text-[11px]">·</span>
+                  <span className="text-[12px] text-encre-tertiaire/60 font-sans shrink-0">
+                    {temps}
+                  </span>
+                </>
+              )}
             </div>
             <span
               className="shrink-0 text-[12px] font-sans font-medium opacity-0

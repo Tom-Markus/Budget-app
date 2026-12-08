@@ -28,7 +28,7 @@ appareils, avec authentification Google et base de données.
 | **Alpha Vantage** | Taux de change Forex (EUR/USD) pour la page Salon & marchés |
 | **CoinGecko** | Cours crypto BTC, ETH, etc. — sans clé |
 | **Yahoo Finance** | Indices boursiers via proxy Vercel — sans clé |
-| **Flux RSS** | Actualités — parsés côté serveur via le proxy Vercel `/api/news` (sans clé) |
+| **Flux RSS** | Actualités — parsées et classées par importance côté serveur via le proxy Vercel `/api/news` (sans clé ; moteur dans `api/_classement.js`) |
 
 ---
 
@@ -168,6 +168,7 @@ budget-app/
 │   │   ├── mutations.js        Fonctions qui écrivent dans la base (créer, dépenser, etc.)
 │   │   ├── investmentsMutations.js  CRUD du portefeuille d'investissements
 │   │   ├── newsApi.js          Fetch marchés : Forex, crypto, indices, actions, actualités RSS
+│   │   ├── repartitionNews.js  Un article présent dans deux colonnes n'est affiché qu'une fois
 │   │   ├── exportJson.js       Génère et télécharge une sauvegarde JSON
 │   │   ├── exportPdf.js        Génère et télécharge un rapport PDF
 │   │   └── importJson.js       Lit, valide et restaure une sauvegarde JSON
