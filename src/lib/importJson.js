@@ -230,6 +230,7 @@ export async function appliquerImport(data, userId) {
       recurring_amount:   e.type === 'savings' ? e.recurring_amount ?? null : null,
       recurring_interval: e.type === 'savings' ? e.recurring_interval ?? null : null,
       recurring_last_run: e.type === 'savings' ? e.recurring_last_run ?? null : null,
+      archived_at: e.type === 'normal' ? e.archived_at ?? null : null,
       position: Number.isFinite(e.position) ? e.position : 0,
       created_at: e.created_at ?? new Date().toISOString(),
       updated_at: e.updated_at ?? new Date().toISOString(),

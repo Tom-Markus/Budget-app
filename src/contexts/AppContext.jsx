@@ -128,7 +128,7 @@ export function AppProvider({ children }) {
   const aRepartir = useMemo(() => calculerARepartir(envelopes, mouvements), [envelopes, mouvements])
   const patrimoine = useMemo(() => envelopes.find(e => e.type === 'total') ?? null, [envelopes])
   const racines = useMemo(
-    () => envelopes.filter(e => e.type === 'normal' && !e.parent_id).sort((a, b) => a.position - b.position),
+    () => envelopes.filter(e => e.type === 'normal' && !e.parent_id && !e.archived_at).sort((a, b) => a.position - b.position),
     [envelopes]
   )
   const creances = useMemo(
@@ -142,10 +142,10 @@ export function AppProvider({ children }) {
 
   const soldeDe = useCallback((id) => soldes.get(id) ?? 0, [soldes])
   const enfantsDe = useCallback(
-    (id) => envelopes.filter(e => e.parent_id === id).sort((a, b) => a.position - b.position),
+    (id) => envelopes.filter(e => e.parent_id === id && !e.archived_at).sort((a, b) => a.position - b.position),
     [envelopes]
   )
-  const aDesEnfants = useCallback((id) => envelopes.some(e => e.parent_id === id), [envelopes])
+  const aDesEnfants = useCallback((id) => envelopes.some(e => e.parent_id === id && !e.archived_at), [envelopes])
 
   const marquerSync = useCallback((id, on) => {
     setSyncingIds(prev => {
@@ -217,7 +217,7 @@ export function AppProvider({ children }) {
 
     creerEnveloppeRacine: ({ title, description }) =>
       wrap(null, async () => {
-        if (envelopes.length >= LIMITE_ENVELOPPES) {
+        if (envelopes.filter(e => !e.archived_at).length >= LIMITE_ENVELOPPES) {
           throw new Error('Limite atteinte, contactez le développeur.')
         }
         await mutations.creerEnveloppeRacine(user.id, { title, description })
@@ -225,7 +225,7 @@ export function AppProvider({ children }) {
       }),
     creerSousEnveloppe: (parentId, { title, description }) =>
       wrap(parentId, async () => {
-        if (envelopes.length >= LIMITE_ENVELOPPES) {
+        if (envelopes.filter(e => !e.archived_at).length >= LIMITE_ENVELOPPES) {
           throw new Error('Limite atteinte, contactez le développeur.')
         }
         const soldeParente = soldeDe(parentId)
@@ -237,7 +237,7 @@ export function AppProvider({ children }) {
       }),
     creerCreance: ({ title }) =>
       wrap(null, async () => {
-        if (envelopes.length >= LIMITE_ENVELOPPES) {
+        if (envelopes.filter(e => !e.archived_at).length >= LIMITE_ENVELOPPES) {
           throw new Error('Limite atteinte, contactez le développeur.')
         }
         await mutations.creerCreance(user.id, { title })
@@ -247,7 +247,7 @@ export function AppProvider({ children }) {
     // --- Comptes épargne (indépendants du Patrimoine) ---
     creerEpargne: ({ title }) =>
       wrap(null, async () => {
-        if (envelopes.length >= LIMITE_ENVELOPPES) {
+        if (envelopes.filter(e => !e.archived_at).length >= LIMITE_ENVELOPPES) {
           throw new Error('Limite atteinte, contactez le développeur.')
         }
         await mutations.creerEpargne(user.id, { title })
@@ -314,10 +314,38 @@ export function AppProvider({ children }) {
           : []
         const enNegatif = concernees
           .map(id => envelopes.find(e => e.id === id))
-          .find(e => e && !aDesEnfants(e.id) && soldeDe(e.id) < 0)
+          .find(e => e && !e.archived_at && !aDesEnfants(e.id) && soldeDe(e.id) < 0)
         if (enNegatif) {
           throw new Error(`« ${enNegatif.title} » est en négatif (${formatEuros(soldeDe(enNegatif.id))}) : renfloue-la avant de la supprimer.`)
         }
+        // Enveloppe normale avec un historique → ARCHIVAGE (pas d'effacement) :
+        // ses dépenses doivent rester déduites du Patrimoine.
+        const promote = aEnfants && modeAvecEnfants === 'promote'
+        const arbre = env.type === 'normal'
+          ? (promote ? [envId] : [envId, ...descendantsIds(envId, envelopes)])
+          : []
+        const arbreSet = new Set(arbre)
+        const aUnHistorique = mouvements.some(m => arbreSet.has(m.envelope_id))
+        if (env.type === 'normal' && aUnHistorique) {
+          const aRendre = promote ? [] : arbre
+            .map(id => envelopes.find(e => e.id === id))
+            .filter(e => e && !e.archived_at && !aDesEnfants(e.id) && soldeDe(e.id) > 0)
+            .map(e => ({ id: e.id, montant: soldeDe(e.id) }))
+          await mutations.archiverEnveloppes({
+            aRendre,
+            ids: arbre,
+            promouvoir: promote ? { de: envId, vers: env.parent_id } : null,
+          })
+          const maintenant = new Date().toISOString()
+          setEnvelopes(prev => prev.map(e => {
+            if (arbreSet.has(e.id)) return { ...e, archived_at: e.archived_at ?? maintenant }
+            if (promote && e.parent_id === envId && !e.archived_at) return { ...e, parent_id: env.parent_id }
+            return e
+          }))
+          showToast({ message: `« ${env.title} » supprimée`, type: 'succes' })
+          return
+        }
+
         await mutations.supprimerEnveloppe(env, solde, aEnfants, patrimoine?.id, modeAvecEnfants)
 
         // Mise à jour locale immédiate (ne dépend pas du temps réel) :

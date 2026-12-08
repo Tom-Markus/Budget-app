@@ -92,7 +92,11 @@ function construireLignes(envelopes, mouvements, { recherche, envFiltre, typeFil
         date: m.created_at,
         label: meta?.label ?? m.type,
         chip: meta?.chip ?? 'bg-velin-fonce text-encre-secondaire',
-        enveloppe: envParId.get(m.envelope_id)?.title ?? 'Enveloppe supprimée',
+        enveloppe: (() => {
+          const env = envParId.get(m.envelope_id)
+          if (!env) return 'Enveloppe supprimée'
+          return env.archived_at ? `${env.title} (supprimée)` : env.title
+        })(),
         montant: (meta?.signe ?? 1) * Number(m.amount),
         note: m.note,
       }
@@ -120,7 +124,7 @@ export default function GrandLivre({ envelopes, mouvements }) {
     if (total) out.push({ id: total.id, label: total.title })
     const ajouterNormales = (parentId, prefixe) => {
       envelopes
-        .filter(e => e.type === 'normal' && (e.parent_id || null) === parentId)
+        .filter(e => e.type === 'normal' && !e.archived_at && (e.parent_id || null) === parentId)
         .sort(parPosition)
         .forEach(e => {
           out.push({ id: e.id, label: prefixe + e.title })

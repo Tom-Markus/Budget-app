@@ -45,7 +45,7 @@ export function exporterPdf(envelopes, mouvements) {
   const soldeDe = (id) => soldes.get(id) ?? 0
 
   const enfantsDe = (id) =>
-    envelopes.filter(e => e.parent_id === id).sort((a, b) => a.position - b.position)
+    envelopes.filter(e => e.parent_id === id && !e.archived_at).sort((a, b) => a.position - b.position)
   const mvsPropres = (id) =>
     mouvements
       .filter(m => !m.is_undone && m.envelope_id === id)
@@ -153,7 +153,7 @@ export function exporterPdf(envelopes, mouvements) {
   // --- Section Enveloppes ---
   titreSection('Enveloppes')
   const racines = envelopes
-    .filter(e => e.type === 'normal' && !e.parent_id)
+    .filter(e => e.type === 'normal' && !e.parent_id && !e.archived_at)
     .sort((a, b) => a.position - b.position)
   if (racines.length === 0) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(C.encreTer)

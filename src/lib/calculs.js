@@ -25,7 +25,9 @@ function indexer(envelopes, mouvements) {
   const enfantsDe = new Map()
   for (const env of envelopes) {
     envParId.set(env.id, env)
-    if (env.parent_id) {
+    // Une enveloppe archivée ne compte plus comme « enfant » de sa parente
+    // (ses mouvements restent pris en compte dans le Patrimoine).
+    if (env.parent_id && !env.archived_at) {
       if (!enfantsDe.has(env.parent_id)) enfantsDe.set(env.parent_id, [])
       enfantsDe.get(env.parent_id).push(env.id)
     }
@@ -95,9 +97,10 @@ export function calculerSoldes(envelopes, mouvements, clipper = true) {
     }
 
     // Les enveloppes normales peuvent être en négatif (découvert temporaire,
-    // renfloué plus tard par une allocation). Les autres types restent clippés.
+    // renfloué plus tard par une allocation), et donc le Patrimoine aussi.
+    // Créances et épargne restent clippées à 0.
     s = auCentime(s)
-    if (clipper && s < 0 && env.type !== 'normal') s = 0
+    if (clipper && s < 0 && env.type !== 'normal' && env.type !== 'total') s = 0
     soldes.set(envId, s)
     return s
   }
@@ -162,7 +165,7 @@ export function simulerAnnulationSure(envId, envelopes, mouvements) {
     return { ok: false, raison: `Annulation impossible : « à répartir » tomberait à ${arBrut.toFixed(2)} €.` }
   }
   for (const e of envelopes) {
-    if (e.type === 'normal') continue // découvert autorisé
+    if (e.type === 'normal' || e.type === 'total') continue // découvert autorisé (« à répartir » vérifié ci-dessus)
     const s = soldesBruts.get(e.id) ?? 0
     if (s < 0) {
       return { ok: false, raison: `Annulation impossible : « ${e.title} » tomberait à ${s.toFixed(2)} €.` }
@@ -221,6 +224,8 @@ export function dernierMouvement(envId, envelopes, mouvements) {
  * @returns Array<{ date: Date, solde: number }>
  */
 export function reconstruireHistorique(envId, envelopes, mouvements) {
+  const env = envelopes.find(e => e.id === envId)
+  const peutEtreNegatif = env?.type === 'normal' || env?.type === 'total'
   const pertinents = [...mouvementsDeLArbre(envId, envelopes, mouvements)]
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   const points = []
@@ -228,7 +233,7 @@ export function reconstruireHistorique(envId, envelopes, mouvements) {
   for (const m of pertinents) {
     if (['income', 'allocate', 'creance_add', 'savings_add'].includes(m.type)) solde += Number(m.amount)
     else solde -= Number(m.amount)
-    if (solde < 0) solde = 0
+    if (solde < 0 && !peutEtreNegatif) solde = 0
     points.push({ date: new Date(m.created_at), solde })
   }
   return points

@@ -51,7 +51,7 @@ export default function Reglages() {
 
   // --- Stats du cabinet ---
   const stats = useMemo(() => {
-    const nbEnveloppes = envelopes.filter(e => e.type !== 'total').length
+    const nbEnveloppes = envelopes.filter(e => e.type !== 'total' && !e.archived_at).length
     const actifs = mouvements.filter(m => !m.is_undone)
     const nbMouvements = actifs.length
 

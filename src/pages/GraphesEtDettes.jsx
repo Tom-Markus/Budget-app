@@ -144,7 +144,7 @@ export default function GraphesEtDettes() {
   const {
     loading, patrimoine, racines, creances, epargnes,
     envelopes, mouvements,
-    soldeDe, actions, estSyncing,
+    soldeDe, aRepartir, actions, estSyncing,
   } = useApp()
 
   const chartGrid = 'var(--chart-grid)'
@@ -365,8 +365,9 @@ export default function GraphesEtDettes() {
     const s = soldeDe(r.id)
     if (s > 0) donneesCamembert.push({ nom: r.title, valeur: s })
   }
-  const aRepartirValeur = soldeDe(patrimoine.id)
-    - donneesCamembert.reduce((a, d) => a + d.valeur, 0)
+  // « à répartir » réel (et non Patrimoine − enveloppes positives, qui
+  // serait faussé dès qu'une enveloppe est en négatif).
+  const aRepartirValeur = aRepartir
   if (aRepartirValeur > 0.001) donneesCamembert.push({ nom: 'À répartir', valeur: aRepartirValeur })
 
   // Courbe Patrimoine

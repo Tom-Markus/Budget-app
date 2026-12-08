@@ -503,6 +503,51 @@ export async function supprimerEnveloppe(env, soldeActuel, aDesEnfants,
   if (error) throw new Error(error.message)
 }
 
+/**
+ * Archive une enveloppe normale (et éventuellement sa descendance) au lieu de
+ * l'effacer : ses mouvements restent en base, donc ses dépenses continuent
+ * d'être déduites du Patrimoine.
+ *
+ * @param aRendre       Array<{ id, montant }> — soldes positifs à renvoyer
+ *                      dans « à répartir » AVANT l'archivage
+ * @param ids           ids des enveloppes à archiver
+ * @param promouvoir    { de, vers } — si présent, les enfants de `de`
+ *                      sont rattachés à `vers` (mode « remonter les enfants »)
+ */
+export async function archiverEnveloppes({ aRendre = [], ids, promouvoir = null }) {
+  if (aRendre.length > 0) {
+    const { error: eU } = await supabase.from('movements').insert(
+      aRendre.map(({ id, montant }) => ({
+        envelope_id: id,
+        amount: montant,
+        type: 'unallocate',
+        note: 'Rendu à « à répartir » (suppression de l’enveloppe)',
+      }))
+    )
+    if (eU) throw new Error(eU.message)
+  }
+
+  if (promouvoir) {
+    const { error: eP } = await supabase
+      .from('envelopes')
+      .update({ parent_id: promouvoir.vers ?? null })
+      .eq('parent_id', promouvoir.de)
+      .is('archived_at', null)
+    if (eP) throw new Error(eP.message)
+  }
+
+  const { error } = await supabase
+    .from('envelopes')
+    .update({ archived_at: new Date().toISOString() })
+    .in('id', ids)
+  if (error) {
+    if (/archived_at/.test(error.message)) {
+      throw new Error('Mise à jour de la base requise : exécute la migration 009 dans Supabase.')
+    }
+    throw new Error(error.message)
+  }
+}
+
 // ===========================================================================
 // REMISE À ZÉRO
 // ===========================================================================
