@@ -551,7 +551,6 @@ function PetiteEnveloppe({
                   onClick={onMinus}
                   ariaLabel={`Retirer de ${titre}`}
                   tone="noble"
-                  disabled={montant === 0}
                 />
                 <BoutonAction
                   icon={Undo2}
@@ -565,7 +564,7 @@ function PetiteEnveloppe({
                   onClick={onRetourARepartir}
                   ariaLabel="Renvoyer à répartir"
                   tone="noble"
-                  disabled={montant === 0}
+                  disabled={montant <= 0}
                 />
               </motion.div>
             ) : (
