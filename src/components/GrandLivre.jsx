@@ -25,7 +25,7 @@
  * ----------------------------------------------------------------------------
  */
 import { useState, useMemo } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Download } from 'lucide-react'
 import { formatEuros, formatEurosSigne, parseMontant } from '../lib/formatters'
 import { descendantsIds } from '../lib/calculs'
 
@@ -146,6 +146,35 @@ function construireLignes(envelopes, mouvements, { recherche, envFiltre, typeFil
         note: m.note,
       }
     })
+}
+
+/**
+ * Télécharge les lignes filtrées en CSV « Excel belge » : séparateur « ; »,
+ * virgule décimale, BOM UTF-8 pour que les accents s'affichent correctement.
+ */
+function exporterCsv(lignes) {
+  const echapper = (v) => {
+    const t = String(v ?? '')
+    return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
+  }
+  const montantCsv = (n) => n.toFixed(2).replace('.', ',')
+  const entete = ['Date', 'Type', 'Enveloppe', 'Montant', 'Note']
+  const rangs = lignes.map(l => [
+    new Date(l.date).toLocaleDateString('fr-BE'),
+    l.label,
+    l.enveloppe,
+    montantCsv(l.montant ?? l.brut),
+    l.note ?? '',
+  ].map(echapper).join(';'))
+  const csv = '\uFEFF' + [entete.join(';'), ...rangs].join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `grand-livre-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }
 
 export default function GrandLivre({ envelopes, mouvements }) {
@@ -328,8 +357,19 @@ export default function GrandLivre({ envelopes, mouvements }) {
         className="mt-4 pt-3 flex items-center justify-between border-t"
         style={{ borderColor: 'var(--border-doux)' }}
       >
-        <span className="t-meta">
+        <span className="t-meta flex items-center gap-3">
           {lignes.length} mouvement{lignes.length > 1 ? 's' : ''}
+          {lignes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => exporterCsv(lignes)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-encre-secondaire hover:text-encre transition-colors duration-200"
+              title="Télécharger ces mouvements (ouvrable dans Excel)"
+            >
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+              CSV
+            </button>
+          )}
         </span>
         <span className="t-meta">
           {envFiltre ? 'Variation' : 'Entrées − dépenses'}{' '}:{' '}

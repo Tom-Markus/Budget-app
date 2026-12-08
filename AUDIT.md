@@ -13,6 +13,12 @@ Analyse de l'intégralité du code : `src/` (pages, composants, contextes, hooks
 > Restent à décider (impact UX ou infra) : 1.4, 1.5, 1.9, 3.2 (atomicité RPC),
 > 3.4, et les améliorations de la section 4 — voir la liste soumise à approbation.
 >
+> **Mise à jour (décembre 2026)** : corrigés en plus — 1.5 (latent inclus dans
+> « Portefeuille »), 1.9 (suppression = archivage, migration 009), 4.5 (export
+> CSV du Grand Livre), 4.10 (polling Investments suspendu onglet caché), 4.20
+> (code-splitting : bundle principal 1,38 Mo → 0,50 Mo), 4.25 (tests `npm test`
+> sur calculs.js, exécutés en CI). Grand Livre : signes/total par point de vue.
+>
 > ⚠️ Note bundle : le « 457 KB » mesuré initialement était un artefact de build
 > sans variables d'env (l'ancien `throw` rendait le code mort). En conditions
 > réelles le bundle principal fait ~1,7 MB avant comme après les corrections —

@@ -10,6 +10,7 @@
  *   - navigate(url)      → onNavigate
  * ----------------------------------------------------------------------------
  */
+import { Suspense } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import Navbar from './Navbar'
@@ -79,9 +80,19 @@ export default function Layout() {
           md:py-10 annule le padding-bottom mobile sur desktop (pas de bottom nav).
         */}
         <main className="container-page pt-6 pb-[calc(60px+env(safe-area-inset-bottom,0px))] md:py-10">
-          <Outlet />
+          <Suspense fallback={<ChargementPage />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </>
+  )
+}
+/** Repli discret pendant le téléchargement d'une page (code-splitting). */
+function ChargementPage() {
+  return (
+    <div className="flex justify-center py-24" role="status" aria-label="Chargement de la page">
+      <span className="w-6 h-6 rounded-full border-2 border-or/30 border-t-or animate-spin" />
+    </div>
   )
 }

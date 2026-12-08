@@ -8,7 +8,7 @@
  * Désactivé en mode édition. Sous-enveloppes non réordonnables en v1.
  * ----------------------------------------------------------------------------
  */
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import {
   DndContext, closestCenter,
   MouseSensor, TouchSensor, useSensor, useSensors,
@@ -25,11 +25,13 @@ import GrandeEnveloppe from '../components/GrandeEnveloppe'
 import PetiteEnveloppe from '../components/PetiteEnveloppe'
 import BoutonNouvelleEnveloppe from '../components/BoutonNouvelleEnveloppe'
 import PopupConfirmation from '../components/PopupConfirmation'
-import Graphique from '../components/Graphique'
 import { SyncingDot } from '../components/Toast'
 import { SkeletonAccueil } from '../components/Skeletons'
 import { dernierMouvement, reconstruireHistorique, mouvementsDeLArbre } from '../lib/calculs'
 import { formatEuros } from '../lib/formatters'
+
+// Le graphique (recharts, ~400 Ko) n'est téléchargé qu'à la première ouverture.
+const Graphique = lazy(() => import('../components/Graphique'))
 
 // ----- Helpers direction / dernier mouvement -----
 function dirEtMontant(env, envelopes, mouvements) {
@@ -130,6 +132,9 @@ export default function Accueil() {
   const [modeEdition, setModeEdition] = useState({})
   const [descOuverte, setDescOuverte] = useState({})
   const [graphEnvId, setGraphEnvId] = useState(null)
+  // Reste monté après la 1re ouverture pour garder l'animation de fermeture
+  const [graphCharge, setGraphCharge] = useState(false)
+  if (graphEnvId && !graphCharge) setGraphCharge(true)
   const [popupDel, setPopupDel] = useState(null)
   const [popupSousCat, setPopupSousCat] = useState(null)
   const [titreSousCat, setTitreSousCat] = useState('')
@@ -587,15 +592,19 @@ export default function Accueil() {
       </section>
 
       {/* === Modal graphique === */}
-      <Graphique
-        isOpen={!!graphEnvId}
-        onClose={() => setGraphEnvId(null)}
-        titre={graphTitre}
-        data={graphData}
-        mouvements={graphMouvements}
-        dernierMvtSigne={graphSigne}
-        onEditNote={(mouvementId, note) => actions.modifierNoteMouvement(mouvementId, note)}
-      />
+      {graphCharge && (
+        <Suspense fallback={null}>
+          <Graphique
+            isOpen={!!graphEnvId}
+            onClose={() => setGraphEnvId(null)}
+            titre={graphTitre}
+            data={graphData}
+            mouvements={graphMouvements}
+            dernierMvtSigne={graphSigne}
+            onEditNote={(mouvementId, note) => actions.modifierNoteMouvement(mouvementId, note)}
+          />
+        </Suspense>
+      )}
 
       {/* === Popup suppression === */}
       {popupDel && (

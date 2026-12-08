@@ -1295,9 +1295,18 @@ export default function Investments() {
       }
     }
     fetchLive()
-    // Refresh toutes les 60 s (respecte le cache sessionStorage de 15 min)
-    const interval = setInterval(fetchLive, 60_000)
-    return () => { mounted = false; clearInterval(interval) }
+    // Refresh toutes les 60 s (respecte le cache sessionStorage de 15 min),
+    // suspendu quand l'onglet est caché ; rafraîchi dès qu'on y revient.
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchLive()
+    }, 60_000)
+    const onVisible = () => { if (document.visibilityState === 'visible') fetchLive() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      mounted = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   async function handleAjouter(data) {
@@ -1366,7 +1375,6 @@ export default function Investments() {
 
   const totalInvesti       = investissements.reduce((s, i) => s + i.prix_achat * i.quantite, 0)
   const pnlRealise         = cloturees.reduce((s, i) => s + (i.prix_vente - i.prix_achat) * i.quantite, 0)
-  const valeurPortefeuille = totalInvesti + pnlRealise
 
   // Données donut (pré-calculées ici pour conditionner le nombre de colonnes)
   const donutData = useMemo(() => {
@@ -1378,6 +1386,16 @@ export default function Investments() {
     const tot = data.reduce((s, d) => s + d.value, 0)
     return data.map(d => ({ ...d, pct: tot > 0 ? (d.value / tot) * 100 : 0 }))
   }, [ouvertes])
+
+  // Plus-values latentes des positions ouvertes, au prix live quand il est
+  // connu (sinon la position est comptée à son prix d'achat).
+  const pnlLatent = useMemo(() => investissements
+    .filter(i => !i.date_vente)
+    .reduce((acc, i) => {
+      const lp = getLivePrice(i, liveMarkets, liveStocks)
+      return lp != null ? acc + (lp - i.prix_achat) * i.quantite : acc
+    }, 0), [investissements, liveMarkets, liveStocks])
+  const valeurPortefeuille = totalInvesti + pnlRealise + pnlLatent
 
   return (
     <>
@@ -1402,7 +1420,7 @@ export default function Investments() {
         <StatCard
           label="Portefeuille"
           value={formatUsd(valeurPortefeuille)}
-          sub={`investi ${formatUsd(totalInvesti)}`}
+          sub={`investi ${formatUsd(totalInvesti)}${pnlLatent !== 0 ? ` · latent ${pnlLatent > 0 ? '+' : ''}${formatUsd(pnlLatent)}` : ''}`}
           couleur={valeurPortefeuille > totalInvesti ? 'text-vert' : valeurPortefeuille < totalInvesti ? 'text-rouge' : 'text-encre'}
           onChart={() => setGraphPortefeuilleOpen(true)}
         />

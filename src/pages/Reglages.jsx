@@ -13,7 +13,6 @@ import { useToast } from '../hooks/useToast'
 import { useTheme } from '../hooks/useTheme'
 import PopupConfirmation from '../components/PopupConfirmation'
 import { exporterJson } from '../lib/exportJson'
-import { exporterPdf } from '../lib/exportPdf'
 import { lireFichierJson, validerImport, appliquerImport } from '../lib/importJson'
 import { remettreAZero } from '../lib/mutations'
 import { formatEuros } from '../lib/formatters'
@@ -137,9 +136,11 @@ export default function Reglages() {
     setChoixExport(false)
   }
 
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     setExportLoading(true)
     try {
+      // jsPDF (~350 Ko) n'est chargé qu'au moment de l'export
+      const { exporterPdf } = await import('../lib/exportPdf')
       exporterPdf(envelopes, mouvements)
       showToast({ message: 'Rapport PDF téléchargé', type: 'succes' })
     } catch (err) {

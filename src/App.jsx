@@ -23,11 +23,15 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import AuthGate from './components/AuthGate'
 import Layout from './components/Layout'
 import Accueil from './pages/Accueil'
-import GraphesEtDettes from './pages/GraphesEtDettes'
-import News from './pages/News'
-import Investments from './pages/Investments'
-import Sport from './pages/Sport'
-import Reglages from './pages/Reglages'
+import { lazy } from 'react'
+
+// Code-splitting : seules les pages visitées sont téléchargées (l'Accueil,
+// page d'arrivée, reste dans le bundle principal).
+const GraphesEtDettes = lazy(() => import('./pages/GraphesEtDettes'))
+const News = lazy(() => import('./pages/News'))
+const Investments = lazy(() => import('./pages/Investments'))
+const Sport = lazy(() => import('./pages/Sport'))
+const Reglages = lazy(() => import('./pages/Reglages'))
 
 export default function App() {
   return (
