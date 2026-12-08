@@ -239,6 +239,28 @@ d'échec serveur : rollback automatique + toast d'erreur.
 automatiquement l'entrée d'argent liée sur le Patrimoine
 (`linked_movement_id`).
 
+**Classement des actualités (`api/_classement.js`).** Moteur à règles,
+sans IA ni appel externe : chaque titre reçoit un score 0–100 (type
+d'événement, acteurs, ampleur chiffrée, colonne, pénalités pour le sport, les
+promos, les tests produits, les reportages…), puis les articles d'un même
+sujet sont regroupés en une seule carte et triés selon importance × fraîcheur
+(une info critique vieillit deux fois moins vite). Garde-fous contre les
+« bugs d'exclusion » : deux titres qui citent des pays ou des noms propres
+différents (« frappes sur Dnipro » / « frappes sur Kherson ») ne sont jamais
+fusionnés, et une vraie info n'est jamais prise pour une promo.
+
+Validé par 500 tests réalistes (`npm test`, `tests/classement-500.test.js`) :
+326 titres d'entraînement, 128 titres de validation, 30 paires de regroupement
+et 16 scénarios de classement complet. Les niveaux attendus ont été écrits
+avant d'exécuter le moteur. Score honnête du lot de validation à sa première
+exécution, avant toute correction : 83,6 % de niveaux exacts, 0 erreur
+grave, 0 vraie info prise pour une promo, mais 2 fusions abusives sur 15. Un
+lot de contrôle neuf de 40 titres et 10 paires, exécuté une seule fois après
+correction : 75 %, 0 erreur grave, 2 fusions abusives sur 10, toutes deux
+corrigées ensuite. Les écarts encore tolérés (24 titres, 5 doublons non
+regroupés) sont tous d’un seul cran (important ↔ critique, ou important ↔ sans
+pastille) et listés dans le fichier de test.
+
 **Portals pour les overlays.** Les modales et toasts sont montés via
 `createPortal(document.body)` pour éviter que les transformées CSS de Framer
 Motion ne cassent le positionnement `fixed`.
@@ -336,6 +358,11 @@ dans la barre d'adresse, ou simplement mettre la page en favori.
   alternée sur les deux champs, une modification peut être perdue (limite du
   composant `PetiteEnveloppe`).
 - **Limite** : 100 enveloppes maximum par utilisateur.
+- **Classement des actualités** : règles écrites à la main sur des titres en
+  anglais. Un type d'événement jamais vu (vocabulaire absent des règles) peut
+  être sous-classé. La frontière « important / critique » reste en partie une
+  question de jugement, et le moteur préfère laisser deux cartes pour un même
+  sujet plutôt que d'en fusionner deux différents.
 - **Cours Investments** : les prix en temps réel dépendent de la disponibilité
   des API publiques (CoinGecko, Yahoo Finance proxy) ; un quota dépassé peut
   afficher des prix en cache ou indisponibles.
