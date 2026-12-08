@@ -182,10 +182,7 @@ export function AppProvider({ children }) {
 
     depenser: (envId, montant, note) =>
       wrap(envId, async () => {
-        const solde = soldeDe(envId)
-        if (montant > solde + EPSILON) {
-          throw new Error(`Montant trop élevé : il ne reste que ${formatEuros(solde)} dans cette enveloppe.`)
-        }
+        // Pas de plafond : une dépense peut faire passer l'enveloppe en négatif.
         await mutations.depenser(envId, montant, note)
       }),
 
@@ -232,6 +229,9 @@ export function AppProvider({ children }) {
           throw new Error('Limite atteinte, contactez le développeur.')
         }
         const soldeParente = soldeDe(parentId)
+        if (soldeParente < -EPSILON) {
+          throw new Error(`Renfloue d'abord cette enveloppe (${formatEuros(soldeParente)}) avant d'y créer une sous-catégorie.`)
+        }
         await mutations.creerSousEnveloppe(user.id, parentId, soldeParente, { title, description })
         showToast({ message: `Sous-catégorie « ${title.trim()} » créée`, type: 'succes' })
       }),

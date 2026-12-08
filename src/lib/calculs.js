@@ -88,7 +88,9 @@ export function calculerSoldes(envelopes, mouvements, clipper = true) {
       }
     }
 
-    if (clipper && s < 0) s = 0
+    // Les enveloppes normales peuvent être en négatif (découvert temporaire,
+    // renfloué plus tard par une allocation). Les autres types restent clippés.
+    if (clipper && s < 0 && env.type !== 'normal') s = 0
     soldes.set(envId, s)
     return s
   }
@@ -152,6 +154,7 @@ export function simulerAnnulationSure(envId, envelopes, mouvements) {
     return { ok: false, raison: `Annulation impossible : « à répartir » tomberait à ${arBrut.toFixed(2)} €.` }
   }
   for (const e of envelopes) {
+    if (e.type === 'normal') continue // découvert autorisé
     const s = soldesBruts.get(e.id) ?? 0
     if (s < 0) {
       return { ok: false, raison: `Annulation impossible : « ${e.title} » tomberait à ${s.toFixed(2)} €.` }

@@ -208,7 +208,7 @@ function PetiteEnveloppe({
     onReorderSousEnveloppes?.(next);
   }, [ordreEnfants, onReorderSousEnveloppes]);
 
-  const couleurCompteur = montant > 0 ? 'positif' : 'zero';
+  const couleurCompteur = montant > 0 ? 'positif' : montant < 0 ? 'negatif' : 'zero';
   const couleurMvt =
     direction === 'transfert'
       ? 'neutre'

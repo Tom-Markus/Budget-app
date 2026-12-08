@@ -318,8 +318,8 @@ export default function Accueil() {
       modeEdition: !!modeEdition[env.id],
       canAnnuler: hasUndoable(env.id),
       canAddSubcategory: niveau < 3,
-      maxAmountForMinus: solde,
-      maxAmountForRenvoyer: solde,
+      maxAmountForMinus: null, // dépense libre : le solde peut devenir négatif
+      maxAmountForRenvoyer: Math.max(0, solde),
       isDescriptionOpen: !!descOuverte[env.id],
       sousEnveloppes: enfants.map(e => buildPetiteProps(e, niveau + 1)),
       actionInputActive: inputActif[env.id] || null,
