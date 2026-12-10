@@ -11,6 +11,8 @@
  *   - Sur chaque tuile : série de jours consécutifs (🔥) et 7 points pour
  *     la semaine (lundi → dimanche) du jour choisi.
  *   - Un emoji au début du nom (« 🚿 Douche froide ») s'affiche en grand.
+ *   - Bouton graphique à côté du compteur : pop-up avec la part des
+ *     habitudes tenues chaque jour de la semaine (GraphiqueHabitudes).
  *   - Mode « Modifier » : renommer, réordonner, supprimer ; ajout en bas.
  *   - Coller une liste (une habitude par ligne) dans le champ d'ajout :
  *     tout est ajouté d'un coup, sans doublons (voir nomsDepuisListe).
@@ -19,10 +21,10 @@
  * Une coche s'affiche tout de suite et est annulée si l'envoi échoue.
  * ----------------------------------------------------------------------------
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
+  ArrowDown, ArrowUp, ChartColumn, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
@@ -36,6 +38,9 @@ import {
   separerEmoji, serieEnCours,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
+
+// Le graphique de la semaine (recharts) n'est téléchargé qu'à la première ouverture.
+const GraphiqueHabitudes = lazy(() => import('../components/routine/GraphiqueHabitudes'))
 
 const JOURS_HISTORIQUE = 400 // ~13 mois de coches chargées (séries + semaines passées)
 
@@ -57,6 +62,11 @@ export default function Habitudes() {
   const [nouveauNom, setNouveauNom] = useState('')
   const [aSupprimer, setASupprimer] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [graphiqueOuvert, setGraphiqueOuvert] = useState(false)
+  // Reste monté après la 1re ouverture pour garder l'animation de fermeture
+  const [graphiqueCharge, setGraphiqueCharge] = useState(false)
+  if (graphiqueOuvert && !graphiqueCharge) setGraphiqueCharge(true)
+  const fermerGraphique = useCallback(() => setGraphiqueOuvert(false), [])
 
   const charger = useCallback(async () => {
     if (!user) return
@@ -272,10 +282,20 @@ export default function Habitudes() {
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 id="titre-jour" className="t-label" aria-live="polite">{titreJour}</h2>
-                <p className="t-chiffre-md mt-1">
-                  {faitsJour}<span className="text-encre-tertiaire"> / {habitudes.length}</span>
-                  <span className="sr-only"> habitudes tenues</span>
-                </p>
+                <div className="flex items-center gap-1 mt-1">
+                  <p className="t-chiffre-md">
+                    {faitsJour}<span className="text-encre-tertiaire"> / {habitudes.length}</span>
+                    <span className="sr-only"> habitudes tenues</span>
+                  </p>
+                  <BoutonIcone
+                    label="Graphique de la semaine"
+                    onClick={() => setGraphiqueOuvert(true)}
+                    aria-haspopup="dialog"
+                    className="-my-2.5 text-encre-tertiaire hover:text-or"
+                  >
+                    <ChartColumn size={17} strokeWidth={1.75} aria-hidden="true" />
+                  </BoutonIcone>
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 {!estAujourdhui && (
@@ -323,6 +343,20 @@ export default function Habitudes() {
         </section>
       )}
 
+      {graphiqueCharge && (
+        <Suspense fallback={null}>
+          <GraphiqueHabitudes
+            isOpen={graphiqueOuvert && !edition && !vide}
+            onClose={fermerGraphique}
+            habitudes={habitudes}
+            coches={coches}
+            jourDepart={jourChoisi}
+            aujourdhui={aujourdhui}
+            jourMin={jourMin}
+          />
+        </Suspense>
+      )}
+
       <PopupConfirmation
         isOpen={!!aSupprimer}
         onClose={() => setASupprimer(null)}
@@ -366,13 +400,13 @@ function Barre({ valeur, className = '' }) {
   )
 }
 
-function BoutonIcone({ label, children, ...props }) {
+function BoutonIcone({ label, children, className = 'text-encre-secondaire hover:text-encre', ...props }) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      className="grid place-items-center w-11 h-11 rounded-full text-encre-secondaire hover:text-encre hover:bg-encre/[0.05] disabled:opacity-30 disabled:cursor-not-allowed"
+      className={`grid place-items-center w-11 h-11 shrink-0 rounded-full hover:bg-encre/[0.05] disabled:opacity-30 disabled:cursor-not-allowed ${className}`}
       {...props}
     >
       {children}

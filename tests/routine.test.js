@@ -8,6 +8,7 @@ import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, HEURES_JOURNEE,
   normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES, nomsDepuisListe,
+  tauxHabitudesParJour,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -193,4 +194,42 @@ test('table manquante détectée', () => {
   assert.equal(estTableManquante({ code: 'PGRST205', message: 'Could not find the table' }), true)
   assert.equal(estTableManquante({ code: '23505', message: 'duplicate key' }), false)
   assert.equal(estTableManquante(null), false)
+})
+
+test('taux par jour : part des habitudes tenues, jours à venir sans barre', () => {
+  const semaine = joursDeLaSemaine('2026-12-10') // lundi 7 → dimanche 13
+  const habitudes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
+  const coches = new Map([
+    ['a', new Set(['2026-12-07', '2026-12-08', '2026-12-10'])],
+    ['b', new Set(['2026-12-07', '2026-12-10'])],
+    ['c', new Set(['2026-12-07'])],
+  ])
+  const r = tauxHabitudesParJour(habitudes, coches, semaine, '2026-12-10')
+  assert.equal(r.length, 7)
+  assert.deepEqual(r.map((x) => x.taux), [0.75, 0.25, 0, 0.5, null, null, null])
+  assert.deepEqual(r[0], { jour: '2026-12-07', faits: 3, total: 4, taux: 0.75, aVenir: false })
+  assert.equal(r[4].aVenir, true)
+  assert.equal(r[3].aVenir, false) // aujourd'hui compte, même incomplet
+})
+
+test('taux par jour : une habitude ne compte qu’à partir de sa création (sauf si cochée avant)', () => {
+  const habitudes = [
+    { id: 'ancienne', created_at: '2026-01-01T12:00:00' },
+    { id: 'nouvelle', created_at: '2026-12-09T12:00:00' }, // heure locale (pas de Z)
+  ]
+  const coches = new Map([
+    ['ancienne', new Set(['2026-12-08', '2026-12-09'])],
+    ['nouvelle', new Set(['2026-12-07'])], // rattrapage avant sa création : compte
+  ])
+  const r = tauxHabitudesParJour(habitudes, coches, ['2026-12-07', '2026-12-08', '2026-12-09'], '2026-12-10')
+  assert.deepEqual(r.map((x) => [x.faits, x.total]), [[1, 2], [1, 1], [1, 2]])
+  assert.deepEqual(r.map((x) => x.taux), [0.5, 1, 0.5])
+})
+
+test('taux par jour : aucune habitude → pas de taux (pas de division par zéro)', () => {
+  const r = tauxHabitudesParJour([], new Map(), ['2026-12-07'], '2026-12-10')
+  assert.deepEqual(r, [{ jour: '2026-12-07', faits: 0, total: 0, taux: null, aVenir: false }])
+  // Date de création illisible : l'habitude compte toujours
+  const r2 = tauxHabitudesParJour([{ id: 'x', created_at: 'n’importe quoi' }], new Map(), ['2026-12-07'], '2026-12-10')
+  assert.equal(r2[0].total, 1)
 })

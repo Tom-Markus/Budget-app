@@ -24,7 +24,7 @@ function echec(message, error) {
 export async function chargerHabitudes(userId) {
   const { data, error } = await supabase
     .from('routine_habitudes')
-    .select('id, nom, position')
+    .select('id, nom, position, created_at')
     .eq('user_id', userId)
     .order('position', { ascending: true })
     .order('created_at', { ascending: true })
@@ -58,7 +58,7 @@ export async function creerHabitude(userId, nom, position) {
   const { data, error } = await supabase
     .from('routine_habitudes')
     .insert({ user_id: userId, nom, position })
-    .select('id, nom, position')
+    .select('id, nom, position, created_at')
     .single()
   if (error) throw echec('Ajout impossible', error)
   return data
@@ -69,7 +69,7 @@ export async function creerHabitudes(userId, noms, positionDepart) {
   const { data, error } = await supabase
     .from('routine_habitudes')
     .insert(noms.map((nom, i) => ({ user_id: userId, nom, position: positionDepart + i })))
-    .select('id, nom, position')
+    .select('id, nom, position, created_at')
   if (error) throw echec('Ajout impossible', error)
   return [...(data ?? [])].sort((a, b) => a.position - b.position)
 }

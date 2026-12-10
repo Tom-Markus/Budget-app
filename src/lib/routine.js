@@ -5,7 +5,7 @@
  *   - dates locales « AAAA-MM-JJ » (jamais toISOString, qui passe en UTC et
  *     ferait changer de jour entre minuit et 1 h en Belgique) ;
  *   - types de journée (lundi … dimanche, vacances) ;
- *   - série de jours consécutifs d'une habitude ;
+ *   - série de jours consécutifs d'une habitude, taux de réussite par jour ;
  *   - agenda du programme : plages horaires, blocs qui se chevauchent,
  *     bloc en cours ;
  *   - nettoyage des données venues de la base (jamais de confiance aveugle).
@@ -125,6 +125,41 @@ export function serieEnCours(jours, aujourdhui) {
     curseur = ajouterJours(curseur, -1)
   }
   return n
+}
+
+/** Jour local (« AAAA-MM-JJ ») de création d'une habitude, ou null si inconnu. */
+function jourDeCreation(habitude) {
+  if (!habitude.created_at) return null
+  const d = new Date(habitude.created_at)
+  return Number.isNaN(d.getTime()) ? null : dateLocaleISO(d)
+}
+
+/**
+ * Part des habitudes tenues chaque jour (graphique de la semaine).
+ * Une habitude compte un jour donné si elle existait déjà ce jour-là (créée
+ * ce jour ou avant) ou si elle a été cochée ce jour-là (rattrapage) : une
+ * habitude ajoutée mercredi ne fait pas baisser le lundi.
+ * Jour à venir, ou sans aucune habitude : taux null (pas de barre).
+ *
+ * @param {Array<{id: string, created_at?: string}>} habitudes
+ * @param {Map<string, Set<string>>} coches  id → dates cochées
+ * @param {string[]} jours  dates « AAAA-MM-JJ »
+ * @param {string} aujourdhui
+ * @returns {Array<{jour: string, faits: number, total: number, taux: number|null, aVenir: boolean}>}
+ */
+export function tauxHabitudesParJour(habitudes, coches, jours, aujourdhui) {
+  const creation = habitudes.map((h) => ({ id: h.id, depuis: jourDeCreation(h) }))
+  return jours.map((jour) => {
+    if (jour > aujourdhui) return { jour, faits: 0, total: 0, taux: null, aVenir: true }
+    let faits = 0
+    let total = 0
+    for (const { id, depuis } of creation) {
+      const fait = coches.get(id)?.has(jour) ?? false
+      if (fait) faits++
+      if (fait || !depuis || depuis <= jour) total++
+    }
+    return { jour, faits, total, taux: total ? faits / total : null, aVenir: false }
+  })
 }
 
 // ----------------------------------------------------------------------------
