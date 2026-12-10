@@ -115,7 +115,11 @@ export default function SousOnglets({ groupe, pageActive }) {
                   ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
                 `}
               >
-                {actif && <PastilleVerre layoutId="sous-onglet-pastille" />}
+                {/* layoutId propre à la catégorie : en passant de Money à
+                    Routine, la pastille ne glisse pas depuis l'onglet actif
+                    de l'ancienne barre (Framer Motion relie tous les
+                    éléments qui partagent un layoutId, même démontés). */}
+                {actif && <PastilleVerre layoutId={`sous-onglet-pastille-${groupe.id}`} />}
                 <span className="relative">{page.label}</span>
               </Link>
             )

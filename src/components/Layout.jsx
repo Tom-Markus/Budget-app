@@ -105,8 +105,10 @@ export default function Layout() {
           currentDate={today}
         />
 
-        {/* Clé = catégorie : en changeant de catégorie, l'indicateur ne glisse
-            pas depuis l'onglet de la catégorie précédente. */}
+        {/* Clé = catégorie : la barre est recréée à chaque changement de
+            catégorie. Le layoutId de la pastille dépend aussi de la catégorie
+            (voir SousOnglets) : sans lui, la clé ne suffit pas, la pastille
+            glisserait depuis l'onglet actif de l'ancienne barre. */}
         {avecSousOnglets && (
           <SousOnglets key={groupe.id} groupe={groupe} pageActive={page} />
         )}

@@ -46,5 +46,5 @@ npm run build
 Règles essentielles (des bugs réels sont derrière) :
 - `--verre-flou` = flou seul, **jamais** `saturate()` ni `brightness()`. Sinon flash orange au changement d'onglet et au rechargement.
 - Ne pas retirer la scène isolée `.metaball-scene` de `MetaballFond.jsx`. Elle empêche le verre de voir l'or « brut ».
-- Un `layoutId` unique par barre de pastille.
+- Un `layoutId` unique par barre de pastille, y compris d'une catégorie à l'autre. Sinon la pastille glisse depuis l'ancienne barre.
 - Arrondi sur l'élément `.verre-liquide` lui-même. Pas de verre imbriqué dans du verre.

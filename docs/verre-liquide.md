@@ -96,10 +96,13 @@ naviguer : ses boutons n'annoncent pas un changement de page.
    les place entre le fond de l'élément et son contenu. Ne pas réutiliser
    `::before`/`::after` d'un élément `.verre-liquide` pour autre chose.
 
-5. **Un `layoutId` unique par barre.** Deux barres avec le même `layoutId`
-   se volent la pastille (elle « saute » de l'une à l'autre).
-   `SelecteurVerre` le génère avec `useId()` ; `SousOnglets` utilise
-   `"sous-onglet-pastille"` (une seule barre à la fois).
+5. **Un `layoutId` unique par barre.** Framer Motion relie tous les éléments
+   qui partagent un `layoutId`, **même si l'ancien vient d'être démonté** :
+   la nouvelle pastille glisse alors depuis l'ancienne. Bug réel : en passant
+   de Money à Routine, la pastille arrivait en se déformant depuis l'onglet
+   actif de Money. Changer la `key` du composant ne suffit pas.
+   - `SelecteurVerre` génère son `layoutId` avec `useId()` ;
+   - `SousOnglets` utilise `sous-onglet-pastille-<id de la catégorie>`.
 
 6. **Pas de verre dans du verre**, et méfiance avec un parent en `filter`,
    `mask`, `clip-path`, `mix-blend-mode` ou `opacity < 1`. D'après la norme
