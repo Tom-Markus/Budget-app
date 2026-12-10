@@ -1,15 +1,19 @@
 /**
  * src/pages/Habitudes.jsx — Routine > Habitudes
  * ----------------------------------------------------------------------------
- * Suivi d'habitudes : chaque utilisateur crée sa propre liste (vide au départ).
+ * Suivi d'habitudes en tableau, comme dans Notion : une ligne par habitude,
+ * une colonne par jour de la semaine (lundi → dimanche), une case à cocher
+ * dans chaque cellule. Chaque utilisateur crée sa propre liste (vide au départ).
  *
- *   - Semaine en cours (lundi → dimanche) : on choisit le jour à remplir
- *     (aujourd'hui par défaut ; les jours passés restent modifiables pour
- *     rattraper un oubli, les jours futurs non) ; flèches ‹ › pour revoir
- *     les semaines précédentes.
- *   - Chaque habitude : case à cocher, série de jours consécutifs, 7 points
- *     de la semaine et score « x/7 ».
+ *   - Flèches ‹ › : semaines précédentes (les jours passés restent
+ *     modifiables pour rattraper un oubli ; les jours à venir non).
+ *   - Par habitude : série de jours consécutifs (🔥) et score de la semaine.
+ *   - Par jour : nombre d'habitudes tenues (en-tête de colonne).
  *   - Mode « Modifier » : renommer, réordonner, supprimer ; ajout en bas.
+ *
+ * Mobile : chaque habitude tient sur deux lignes (nom + score, puis les 7
+ * cases alignées sous les jours) pour garder des cases de 44 px sans
+ * défilement horizontal. PC : nom | 7 jours | score sur une seule ligne.
  *
  * Données : Supabase (migration 011), synchronisées entre appareils.
  * Une coche s'affiche tout de suite et est annulée si l'envoi échoue.
@@ -36,7 +40,13 @@ const JOURS_HISTORIQUE = 400 // ~13 mois de coches chargées (séries + semaines
 
 const fmtJourCourt = new Intl.DateTimeFormat('fr-BE', { weekday: 'short' })
 const fmtJourLong = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtJourMois = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'long' })
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const AUCUNE = new Set()
+
+// Grille commune à l'en-tête et aux lignes : mobile = 7 colonnes (nom et
+// score au-dessus des cases), PC = nom | 7 jours | score.
+const GRILLE = 'grid grid-cols-7 md:grid-cols-[minmax(0,1fr)_repeat(7,3.25rem)_5.5rem] items-center'
 
 export default function Habitudes() {
   const { user } = useAuth()
@@ -47,7 +57,7 @@ export default function Habitudes() {
   const [erreur, setErreur] = useState('')
   const [habitudes, setHabitudes] = useState([])
   const [coches, setCoches] = useState(() => new Map()) // id → Set<jour>
-  const [jourChoisi, setJourChoisi] = useState(aujourdhui)
+  const [jourRepere, setJourRepere] = useState(aujourdhui) // un jour de la semaine affichée
   const [edition, setEdition] = useState(false)
   const [nouveauNom, setNouveauNom] = useState('')
   const [aSupprimer, setASupprimer] = useState(null)
@@ -80,22 +90,22 @@ export default function Habitudes() {
     charger()
   }
 
-  // Minuit passé app ouverte : si on regardait « aujourd'hui », on suit.
+  // Minuit passé app ouverte : si on regardait la semaine en cours, on suit.
   const [aujourdhuiPrecedent, setAujourdhuiPrecedent] = useState(aujourdhui)
   if (aujourdhuiPrecedent !== aujourdhui) {
     setAujourdhuiPrecedent(aujourdhui)
-    if (jourChoisi === aujourdhuiPrecedent) setJourChoisi(aujourdhui)
+    if (joursDeLaSemaine(jourRepere).includes(aujourdhuiPrecedent)) setJourRepere(aujourdhui)
   }
 
-  const semaine = useMemo(() => joursDeLaSemaine(jourChoisi), [jourChoisi])
+  const semaine = useMemo(() => joursDeLaSemaine(jourRepere), [jourRepere])
   const semaineCourante = semaine.includes(aujourdhui)
+  const joursEcoules = semaine.filter((j) => j <= aujourdhui).length
 
   const estCoche = (id, jour) => coches.get(id)?.has(jour) ?? false
 
   // ---------------------------------------------------------------- Actions
-  async function basculer(habitude) {
-    if (jourChoisi > aujourdhui) return
-    const jour = jourChoisi
+  async function basculer(habitude, jour) {
+    if (jour > aujourdhui) return
     const avant = estCoche(habitude.id, jour)
     const appliquer = (coche) => setCoches((prev) => {
       const next = new Map(prev)
@@ -178,10 +188,13 @@ export default function Habitudes() {
   if (etat === 'erreur') return <ErreurRoutine message={erreur} onReessayer={reessayer} />
 
   const vide = habitudes.length === 0
-  const faitsJour = habitudes.filter((h) => estCoche(h.id, jourChoisi)).length
-  const titreJour = jourChoisi === aujourdhui
-    ? "Aujourd'hui"
-    : majuscule(fmtJourLong.format(dateDepuisISO(jourChoisi)))
+  const totalSemaine = habitudes.reduce(
+    (n, h) => n + semaine.filter((j) => estCoche(h.id, j)).length, 0
+  )
+  const possibleSemaine = habitudes.length * joursEcoules
+  const titreSemaine = semaineCourante
+    ? 'Cette semaine'
+    : `Semaine du ${fmtJourMois.format(dateDepuisISO(semaine[0]))} au ${fmtJourMois.format(dateDepuisISO(semaine[6]))}`
 
   return (
     <Cadre
@@ -212,104 +225,109 @@ export default function Habitudes() {
             className="mt-6 max-w-md mx-auto"
           />
         </section>
-      ) : (
+      ) : edition ? (
         <>
-          {/* ── Semaine ── */}
-          <section className="surface-velin p-4 md:p-5" aria-label="Choix du jour">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="t-label">{titreJour}</p>
-                <p className="t-chiffre-md mt-1">
-                  {faitsJour}<span className="text-encre-tertiaire"> / {habitudes.length}</span>
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <BoutonIcone
-                  label="Semaine précédente"
-                  onClick={() => setJourChoisi(ajouterJours(semaine[0], -7))}
-                  disabled={semaine[0] <= ajouterJours(aujourdhui, -JOURS_HISTORIQUE + 7)}
-                >
-                  <ChevronLeft size={18} />
-                </BoutonIcone>
-                <BoutonIcone
-                  label="Semaine suivante"
-                  onClick={() => {
-                    const suivant = ajouterJours(semaine[0], 7)
-                    setJourChoisi(suivant > aujourdhui ? aujourdhui : suivant)
-                  }}
-                  disabled={semaineCourante}
-                >
-                  <ChevronRight size={18} />
-                </BoutonIcone>
-              </div>
-            </div>
-
-            <Barre valeur={habitudes.length ? faitsJour / habitudes.length : 0} className="mt-3" />
-
-            <div className="grid grid-cols-7 gap-1 mt-4">
-              {semaine.map((jour) => {
-                const futur = jour > aujourdhui
-                const choisi = jour === jourChoisi
-                const n = habitudes.filter((h) => estCoche(h.id, jour)).length
-                const d = dateDepuisISO(jour)
-                return (
-                  <button
-                    key={jour}
-                    type="button"
-                    disabled={futur}
-                    onClick={() => setJourChoisi(jour)}
-                    aria-pressed={choisi}
-                    aria-label={`${majuscule(fmtJourLong.format(d))} : ${n} sur ${habitudes.length}`}
-                    className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] rounded-lg transition-colors duration-300 ease-noble
-                      disabled:opacity-35 disabled:cursor-not-allowed
-                      ${choisi ? 'bg-nuit text-velin-clair ring-1 ring-inset ring-or/40' : 'hover:bg-encre/[0.05]'}`}
-                  >
-                    <span className={`text-[10px] uppercase tracking-wider font-medium ${choisi ? 'opacity-80' : 'text-encre-tertiaire'}`}>
-                      {fmtJourCourt.format(d).replace('.', '')}
-                    </span>
-                    <span className="t-chiffre-sm">{d.getDate()}</span>
-                    {/* Remplissage de la journée */}
-                    <span className={`h-1 w-6 rounded-full overflow-hidden ${choisi ? 'bg-velin-clair/25' : 'bg-encre/[0.08]'}`} aria-hidden="true">
-                      <span
-                        className="block h-full rounded-full bg-or"
-                        style={{ width: `${habitudes.length ? (n / habitudes.length) * 100 : 0}%` }}
-                      />
-                    </span>
-                    {jour === aujourdhui && !choisi && (
-                      <span className="absolute top-1 right-1.5 w-1 h-1 rounded-full bg-or" aria-hidden="true" />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {/* ── Liste ── */}
-          <ul className="space-y-2.5" aria-label={`Habitudes — ${titreJour}`}>
+          <ul className="space-y-2.5" aria-label="Modifier les habitudes">
             {habitudes.map((h, i) => (
-              <LigneHabitude
+              <LigneEdition
                 key={h.id}
                 habitude={h}
                 index={i}
                 total={habitudes.length}
-                coche={estCoche(h.id, jourChoisi)}
-                semaine={semaine}
-                aujourdhui={aujourdhui}
-                serie={serieEnCours(coches.get(h.id) ?? new Set(), aujourdhui)}
-                joursCoches={coches.get(h.id)}
-                edition={edition}
-                onBasculer={() => basculer(h)}
                 onRenommer={(nom) => renommer(h, nom)}
                 onDeplacer={(sens) => deplacer(i, sens)}
                 onSupprimer={() => setASupprimer(h)}
               />
             ))}
           </ul>
-
-          {edition && (
-            <FormulaireAjout valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} occupe={occupe} />
-          )}
+          <FormulaireAjout valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} occupe={occupe} />
         </>
+      ) : (
+        <section className="surface-velin p-3 md:p-5" aria-labelledby="titre-semaine">
+          {/* ── Semaine : titre, score, navigation ── */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="titre-semaine" className="t-label">{titreSemaine}</h2>
+              <p className="t-chiffre-md mt-1">
+                {totalSemaine}<span className="text-encre-tertiaire"> / {possibleSemaine}</span>
+                <span className="sr-only"> coches sur les jours écoulés</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              {!semaineCourante && (
+                <button
+                  type="button"
+                  onClick={() => setJourRepere(aujourdhui)}
+                  className="h-11 px-3 rounded-full text-sm text-encre-secondaire hover:text-encre hover:bg-encre/[0.05]"
+                >
+                  Aujourd&rsquo;hui
+                </button>
+              )}
+              <BoutonIcone
+                label="Semaine précédente"
+                onClick={() => setJourRepere(ajouterJours(semaine[0], -7))}
+                disabled={semaine[0] <= ajouterJours(aujourdhui, -JOURS_HISTORIQUE + 7)}
+              >
+                <ChevronLeft size={18} />
+              </BoutonIcone>
+              <BoutonIcone
+                label="Semaine suivante"
+                onClick={() => setJourRepere(ajouterJours(semaine[0], 7))}
+                disabled={semaineCourante}
+              >
+                <ChevronRight size={18} />
+              </BoutonIcone>
+            </div>
+          </div>
+          <Barre valeur={possibleSemaine ? totalSemaine / possibleSemaine : 0} className="mt-3" />
+
+          {/* ── Tableau ── */}
+          <div role="table" aria-labelledby="titre-semaine" className="mt-4">
+            <div role="rowgroup">
+              <div role="row" className={`${GRILLE} pb-2 border-b border-encre/[0.08]`}>
+                <span role="columnheader" className="hidden md:block t-label pl-1">Habitude</span>
+                {semaine.map((jour) => {
+                  const d = dateDepuisISO(jour)
+                  const n = habitudes.filter((h) => estCoche(h.id, jour)).length
+                  const estAujourdhui = jour === aujourdhui
+                  return (
+                    <div
+                      key={jour}
+                      role="columnheader"
+                      aria-label={majuscule(fmtJourLong.format(d))}
+                      className={`flex flex-col items-center gap-0.5 py-1 rounded-md ${estAujourdhui ? 'bg-or/[0.10]' : ''} ${jour > aujourdhui ? 'opacity-45' : ''}`}
+                    >
+                      <span className={`text-[10px] uppercase tracking-wider font-medium ${estAujourdhui ? 'text-encre' : 'text-encre-tertiaire'}`} aria-hidden="true">
+                        {fmtJourCourt.format(d).replace('.', '')}
+                      </span>
+                      <span className={`t-chiffre-sm leading-none ${estAujourdhui ? 'font-semibold' : ''}`} aria-hidden="true">
+                        {d.getDate()}
+                      </span>
+                      <span className="text-[10px] tabular-nums text-encre-tertiaire" aria-hidden="true">
+                        {jour <= aujourdhui ? `${n}/${habitudes.length}` : '·'}
+                      </span>
+                    </div>
+                  )
+                })}
+                <span role="columnheader" className="hidden md:block t-label text-right pr-1">Semaine</span>
+              </div>
+            </div>
+
+            <div role="rowgroup">
+              {habitudes.map((h) => (
+                <LigneHabitude
+                  key={h.id}
+                  habitude={h}
+                  semaine={semaine}
+                  aujourdhui={aujourdhui}
+                  joursEcoules={joursEcoules}
+                  joursCoches={coches.get(h.id) ?? AUCUNE}
+                  onBasculer={(jour) => basculer(h, jour)}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       <PopupConfirmation
@@ -329,7 +347,7 @@ export default function Habitudes() {
 
 function Cadre({ children, action = null }) {
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="max-w-4xl mx-auto space-y-5">
       <header className="flex items-end justify-between gap-4">
         <div>
           <p className="t-label">Routine</p>
@@ -394,106 +412,110 @@ function FormulaireAjout({ valeur, onChange, onSubmit, occupe, className = '' })
   )
 }
 
-function LigneHabitude({
-  habitude, index, total, coche, semaine, aujourdhui, serie, joursCoches, edition,
-  onBasculer, onRenommer, onDeplacer, onSupprimer,
-}) {
+/** Une ligne du tableau : nom (+ série), 7 cases, score de la semaine. */
+function LigneHabitude({ habitude, semaine, aujourdhui, joursEcoules, joursCoches, onBasculer }) {
+  const serie = serieEnCours(joursCoches, aujourdhui)
+  const tenus = semaine.filter((j) => joursCoches.has(j)).length
+
+  return (
+    <div role="row" className={`${GRILLE} gap-y-1.5 py-2.5 md:py-1.5 border-b border-encre/[0.06] last:border-b-0`}>
+      {/* Nom + série (mobile : 5 colonnes sur la 1re ligne) */}
+      <div role="rowheader" className="col-span-5 md:col-span-1 min-w-0 pl-1 md:pr-3">
+        <span className="block font-medium text-encre truncate" title={habitude.nom}>{habitude.nom}</span>
+        <span className="flex items-center gap-1 t-meta">
+          {serie > 0 ? (
+            <>
+              <Flame size={12} className="text-or shrink-0" aria-hidden="true" />
+              <span>{serie} {serie > 1 ? 'jours d’affilée' : 'jour'}</span>
+            </>
+          ) : (
+            <span>Pas de série</span>
+          )}
+        </span>
+      </div>
+
+      {/* Score (mobile : à droite du nom ; PC : dernière colonne) */}
+      <div role="cell" className="col-span-2 md:col-span-1 md:order-last text-right pr-1">
+        <span className="t-chiffre-sm tabular-nums">{tenus}</span>
+        <span className="t-meta tabular-nums">/{joursEcoules}</span>
+        <span className="sr-only"> jours tenus cette semaine</span>
+      </div>
+
+      {/* 7 cases */}
+      {semaine.map((jour) => {
+        const coche = joursCoches.has(jour)
+        const futur = jour > aujourdhui
+        return (
+          <div
+            key={jour}
+            role="cell"
+            className={`flex justify-center rounded-md ${jour === aujourdhui ? 'md:bg-or/[0.06]' : ''}`}
+          >
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={coche}
+              aria-label={`${habitude.nom} — ${fmtJourLong.format(dateDepuisISO(jour))}`}
+              disabled={futur}
+              onClick={() => onBasculer(jour)}
+              className="group grid place-items-center w-11 h-11 rounded-md disabled:cursor-not-allowed"
+            >
+              <span
+                className={`grid place-items-center w-7 h-7 rounded-md border-2 border-solid transition-colors duration-200 ease-noble
+                  ${coche
+                    ? 'bg-or border-or text-velin-clair'
+                    : futur
+                      ? 'border-encre/[0.06] text-transparent'
+                      : 'border-encre/[0.2] text-transparent group-hover:border-or/60'}`}
+                aria-hidden="true"
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ scale: coche ? 1 : 0.4, opacity: coche ? 1 : 0 }}
+                  transition={{ type: 'spring', bounce: 0.45, duration: 0.35 }}
+                >
+                  <Check size={16} strokeWidth={3} />
+                </motion.span>
+              </span>
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function LigneEdition({ habitude, index, total, onRenommer, onDeplacer, onSupprimer }) {
   const [nom, setNom] = useState(habitude.nom)
   const [nomPrecedent, setNomPrecedent] = useState(habitude.nom)
   if (nomPrecedent !== habitude.nom) { setNomPrecedent(habitude.nom); setNom(habitude.nom) }
 
-  const tenus = semaine.filter((j) => joursCoches?.has(j)).length
-  const joursEcoules = semaine.filter((j) => j <= aujourdhui).length
-
-  if (edition) {
-    return (
-      <li className="surface-velin flex items-center gap-1.5 p-2 pl-3">
-        <label className="sr-only" htmlFor={`nom-${habitude.id}`}>Nom de l&rsquo;habitude</label>
-        <input
-          id={`nom-${habitude.id}`}
-          value={nom}
-          maxLength={LIMITES.nomHabitude}
-          onChange={(e) => setNom(e.target.value)}
-          onBlur={() => (nom.trim() ? onRenommer(nom) : setNom(habitude.nom))}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-          className="flex-1 min-w-0 h-11 px-3 rounded-md border border-solid border-transparent hover:border-encre/[0.12] focus:border-or/50 text-encre"
-        />
-        <BoutonIcone label={`Monter ${habitude.nom}`} onClick={() => onDeplacer(-1)} disabled={index === 0}>
-          <ArrowUp size={16} />
-        </BoutonIcone>
-        <BoutonIcone label={`Descendre ${habitude.nom}`} onClick={() => onDeplacer(1)} disabled={index === total - 1}>
-          <ArrowDown size={16} />
-        </BoutonIcone>
-        <button
-          type="button"
-          onClick={onSupprimer}
-          aria-label={`Supprimer ${habitude.nom}`}
-          title="Supprimer"
-          className="grid place-items-center w-11 h-11 rounded-full text-encre-tertiaire hover:text-rouge hover:bg-rouge/10"
-        >
-          <Trash2 size={16} aria-hidden="true" />
-        </button>
-      </li>
-    )
-  }
-
   return (
-    <li>
+    <li className="surface-velin flex items-center gap-1.5 p-2 pl-3">
+      <label className="sr-only" htmlFor={`nom-${habitude.id}`}>Nom de l&rsquo;habitude</label>
+      <input
+        id={`nom-${habitude.id}`}
+        value={nom}
+        maxLength={LIMITES.nomHabitude}
+        onChange={(e) => setNom(e.target.value)}
+        onBlur={() => (nom.trim() ? onRenommer(nom) : setNom(habitude.nom))}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        className="flex-1 min-w-0 h-11 px-3 rounded-md border border-solid border-transparent hover:border-encre/[0.12] focus:border-or/50 text-encre"
+      />
+      <BoutonIcone label={`Monter ${habitude.nom}`} onClick={() => onDeplacer(-1)} disabled={index === 0}>
+        <ArrowUp size={16} />
+      </BoutonIcone>
+      <BoutonIcone label={`Descendre ${habitude.nom}`} onClick={() => onDeplacer(1)} disabled={index === total - 1}>
+        <ArrowDown size={16} />
+      </BoutonIcone>
       <button
         type="button"
-        role="checkbox"
-        aria-checked={coche}
-        onClick={onBasculer}
-        className={`surface-velin w-full flex items-center gap-3 p-3 pr-4 text-left transition-[box-shadow,border-color] duration-300 ease-noble hover:shadow-md
-          ${coche ? 'border-or/40' : ''}`}
+        onClick={onSupprimer}
+        aria-label={`Supprimer ${habitude.nom}`}
+        title="Supprimer"
+        className="grid place-items-center w-11 h-11 rounded-full text-encre-tertiaire hover:text-rouge hover:bg-rouge/10"
       >
-        {/* Case */}
-        <span
-          className={`relative grid place-items-center shrink-0 w-11 h-11 rounded-full border-2 transition-colors duration-300 ease-noble
-            ${coche ? 'bg-or border-or text-velin-clair' : 'border-encre/[0.18] text-transparent'}`}
-          aria-hidden="true"
-        >
-          <motion.span
-            initial={false}
-            animate={{ scale: coche ? 1 : 0.4, opacity: coche ? 1 : 0 }}
-            transition={{ type: 'spring', bounce: 0.45, duration: 0.4 }}
-          >
-            <Check size={20} strokeWidth={2.5} />
-          </motion.span>
-        </span>
-
-        {/* Nom + série */}
-        <span className="flex-1 min-w-0">
-          <span className="block font-medium text-encre truncate">{habitude.nom}</span>
-          <span className="mt-0.5 flex items-center gap-1 t-meta">
-            {serie > 0 ? (
-              <>
-                <Flame size={13} className="text-or" aria-hidden="true" />
-                <span>{serie} {serie > 1 ? 'jours d’affilée' : 'jour'}</span>
-              </>
-            ) : (
-              <span>Pas de série en cours</span>
-            )}
-          </span>
-        </span>
-
-        {/* Semaine : 7 points + score */}
-        <span className="shrink-0 flex flex-col items-end gap-1.5">
-          <span className="flex gap-1" aria-hidden="true">
-            {semaine.map((j) => (
-              <span
-                key={j}
-                className={`w-1.5 h-1.5 rounded-full ${
-                  joursCoches?.has(j) ? 'bg-or' : j > aujourdhui ? 'bg-encre/[0.06]' : 'bg-encre/[0.15]'
-                }`}
-              />
-            ))}
-          </span>
-          <span className="t-meta tabular-nums">
-            {tenus}/{joursEcoules}
-            <span className="sr-only"> jours tenus cette semaine</span>
-          </span>
-        </span>
+        <Trash2 size={16} aria-hidden="true" />
       </button>
     </li>
   )
