@@ -7,8 +7,8 @@
  *   - lignes d'heure + demi-heure plus discrète ; heure actuelle en rouge
  *     (ligne + étiquette dans la gouttière) ;
  *   - blocs : fond plein teinté de leur couleur (sans liseré), titre en haut
- *     (coupé par « … » si trop long), horaire dès 45 min, note dès 2 h ;
- *     moins de 30 min : une seule ligne serrée. Un bloc très court garde une
+ *     (coupé par « … » si trop long), horaire dès 30 min, note dès 1 h ;
+ *     moins de 20 min : une seule ligne serrée. Un bloc très court garde une
  *     hauteur lisible seulement s'il a la place : il ne déborde jamais sur
  *     le bloc qui le suit (sinon « Douche… » disparaît sous « Repos ») ;
  *   - blocs qui se chevauchent : en cascade (le suivant recouvre en partie
@@ -18,6 +18,8 @@
  *
  * Mise en page : la hauteur d'une heure est une variable CSS (--h), plus
  * grande sur PC ; tout le placement se fait en calc(var(--h) * …).
+ * --h assez grand pour qu'un bloc de 10 min reste lisible (une ligne) :
+ * 72 px téléphone (10 min = 12 px), 84 px PC (10 min = 14 px).
  * Couleurs : jetons --bloc-* et --agenda-* (tokens.css), clair et sombre.
  *
  * Ordre d'empilement (sous la capsule des sous-onglets, z-10) :
@@ -88,7 +90,7 @@ export default function Agenda({
 
   return (
     <section
-      className="surface-velin [--h:48px] md:[--h:56px] [--gouttiere:2.75rem] md:[--gouttiere:3.5rem]"
+      className="surface-velin [--h:72px] md:[--h:84px] [--gouttiere:2.75rem] md:[--gouttiere:3.5rem]"
       aria-label="Agenda"
       {...glisser}
     >
@@ -273,10 +275,10 @@ function Bloc({ plage, espace, heures, enCours, onOuvrir }) {
   const largeur = !chevauche ? 100 : col === colonnes - 1 ? part : Math.min(part * 1.7, 100 - gauche)
   const z = enCours ? 4 : chevauche ? Math.min(col + 1, 3) : 1
 
-  // Ce qui tient dans la hauteur (heure = 48 px téléphone, 56 px PC)
-  const avecHoraire = duree >= 45
-  const court = duree < 30
-  const avecNote = !!bloc.note && duree >= 120 && !chevauche
+  // Ce qui tient dans la hauteur (heure = 72 px téléphone, 84 px PC)
+  const avecHoraire = duree >= 30
+  const court = duree < 20
+  const avecNote = !!bloc.note && duree >= 60 && !chevauche
 
   return (
     <li>
