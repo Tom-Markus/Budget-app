@@ -45,7 +45,7 @@ import {
 import {
   LIMITES, MINUTES_JOUR, MODES_SEMAINE, MODE_PAR_DEFAUT, TYPES_JOUR, ajouterJours,
   avecBlocsDuMode, blocsDuMode, dateDepuisISO, estTableManquante, heureDepuisMinutes,
-  heuresAffichees, joursAutour, joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs,
+  HEURES_JOURNEE, joursAutour, joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs,
   typeJourDe,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
@@ -276,10 +276,6 @@ export default function ProgrammeDuJour() {
     return r
   }, [programmeVu])
 
-  const heures = useMemo(
-    () => heuresAffichees(colonnes.flatMap((c) => plagesParType[c.type])),
-    [colonnes, plagesParType]
-  )
 
   const typeDuJour = vue === 'vacances' ? 'vacances' : typeJourDe(aujourdhui)
   const programmesRemplis = PROGRAMMES.filter((p) => blocsDe(p.cle).length > 0)
@@ -475,7 +471,7 @@ export default function ProgrammeDuJour() {
         onGlisser={troisJours ? (sens) => setDecalage((d) => d + sens) : null}
         programme={programmeVu}
         plagesParType={plagesParType}
-        heures={heures}
+        heures={HEURES_JOURNEE}
         aujourdhui={aujourdhui}
         maintenant={maintenant}
         onOuvrir={(type, date, blocId) => setDetail({ type, date, blocId })}

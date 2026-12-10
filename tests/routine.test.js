@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
-  minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, heuresAffichees,
+  minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, HEURES_JOURNEE,
   normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES,
 } from '../src/lib/routine.js'
 
@@ -125,9 +125,7 @@ test('bloc en cours et heures affichées', () => {
   assert.equal(blocEnCours(plages, 7 * 60 + 30), null) // la fin est exclue
   assert.equal(blocEnCours(plages, 8 * 60), 'ecole')
   assert.equal(blocEnCours(plages, 20 * 60), null)
-  assert.deepEqual(heuresAffichees([]), { debut: 7, fin: 22 })
-  assert.deepEqual(heuresAffichees(plages), { debut: 6, fin: 22 })
-  assert.deepEqual(heuresAffichees(plagesBlocs([{ id: 'n', heure: '23:00', fin: '02:00' }])), { debut: 7, fin: 24 })
+  assert.deepEqual(HEURES_JOURNEE, { debut: 0, fin: 24 })
 })
 
 test('normaliserBlocs : nettoie les données douteuses', () => {

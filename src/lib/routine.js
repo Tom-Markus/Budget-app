@@ -212,19 +212,8 @@ export function blocEnCours(plages, maintenant) {
   return id
 }
 
-/**
- * Heures affichées par l'agenda : au moins 7 h → 22 h, élargies pour
- * montrer tous les blocs. @returns {{ debut: number, fin: number }} en heures
- */
-export function heuresAffichees(plages) {
-  let debut = 7
-  let fin = 22
-  for (const p of plages) {
-    debut = Math.min(debut, Math.floor(p.debut / 60))
-    fin = Math.max(fin, Math.ceil(p.fin / 60))
-  }
-  return { debut: Math.max(0, debut), fin: Math.min(24, fin) }
-}
+/** Heures affichées par l'agenda : la journée entière, de 0 h à 24 h. */
+export const HEURES_JOURNEE = Object.freeze({ debut: 0, fin: 24 })
 
 // ----------------------------------------------------------------------------
 // Blocs : couleurs, identifiants, nettoyage
