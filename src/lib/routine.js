@@ -199,13 +199,15 @@ export function heuresAffichees(plages) {
 // ----------------------------------------------------------------------------
 
 /** Couleurs proposées pour un bloc — uniquement des jetons du design system. */
+// Les id restent ceux déjà enregistrés en base (« nuit », « graphite »…) ;
+// seules les teintes (jetons --bloc-* de tokens.css) ont changé.
 export const COULEURS_BLOC = [
-  { id: 'or', label: 'Or', css: 'var(--or)' },
-  { id: 'nuit', label: 'Bleu', css: 'var(--nuit-clair)' },
-  { id: 'vert', label: 'Vert', css: 'var(--vert)' },
-  { id: 'bordeaux', label: 'Bordeaux', css: 'var(--bordeaux-clair)' },
-  { id: 'violet', label: 'Violet', css: 'var(--violet)' },
-  { id: 'graphite', label: 'Gris', css: 'var(--graphite)' },
+  { id: 'or', label: 'Or', css: 'var(--bloc-or)' },
+  { id: 'nuit', label: 'Bleu', css: 'var(--bloc-bleu)' },
+  { id: 'vert', label: 'Vert', css: 'var(--bloc-vert)' },
+  { id: 'bordeaux', label: 'Bordeaux', css: 'var(--bloc-bordeaux)' },
+  { id: 'violet', label: 'Violet', css: 'var(--bloc-violet)' },
+  { id: 'graphite', label: 'Gris', css: 'var(--bloc-gris)' },
 ]
 
 export function couleurBloc(id) {

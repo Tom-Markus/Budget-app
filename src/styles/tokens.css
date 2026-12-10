@@ -131,6 +131,21 @@
 
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
+  /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
+  /* Couleurs des blocs : une teinte d'accent par couleur (liseré, pastilles
+     du formulaire) ; le fond du bloc en est un mélange léger avec le vélin
+     (--agenda-fond-bloc %). Accents plus clairs en thème sombre. */
+  --bloc-or:       #B8954A;
+  --bloc-bleu:     #2F5B9A;
+  --bloc-vert:     #0E8F63;
+  --bloc-bordeaux: #9E3442;
+  --bloc-violet:   #7B45B8;
+  --bloc-gris:     #6E675E;
+  --agenda-fond-bloc:   14%;  /* part de l'accent dans le fond d'un bloc */
+  --agenda-fond-fait:   7%;   /* … d'un bloc dont tout est coché */
+  --agenda-ligne-heure: rgba(31, 24, 16, 0.08);
+  --agenda-ligne-demi:  rgba(31, 24, 16, 0.035);
+
   /* --- VERRE LIQUIDE (sous-onglets) --------------------------------------- */
   /* Capsule de verre clair : le fond passe au travers, flouté. Flou SEUL,
      sans saturate()/brightness() : Chrome ne les applique que par moments
@@ -188,6 +203,18 @@
   --chart-axis:    rgba(241, 236, 224, 0.15);
 
   --overlay-bg:    rgba(0, 0, 0, 0.65);
+
+  /* Agenda — accents plus lumineux, fonds un peu plus marqués sur la nuit */
+  --bloc-or:       #D4B16A;
+  --bloc-bleu:     #5B9BE0;
+  --bloc-vert:     #22C088;
+  --bloc-bordeaux: #D0606F;
+  --bloc-violet:   #A57BE0;
+  --bloc-gris:     #A39B90;
+  --agenda-fond-bloc:   20%;
+  --agenda-fond-fait:   9%;
+  --agenda-ligne-heure: rgba(241, 236, 224, 0.08);
+  --agenda-ligne-demi:  rgba(241, 236, 224, 0.035);
 
   /* Verre liquide — version nuit : verre fumé, arête et reflets plus discrets */
   --verre-fond:        linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.08) 100%);

@@ -25,7 +25,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Palmtree, Plus,
+  CalendarDays, ChevronLeft, ChevronRight, Copy, Palmtree, Plus,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useIsDesktop } from '../hooks/useIsDesktop'
@@ -34,14 +34,15 @@ import { useAujourdhui } from '../hooks/useAujourdhui'
 import PopupConfirmation from '../components/PopupConfirmation'
 import FormulaireBloc from '../components/routine/FormulaireBloc'
 import DetailBloc from '../components/routine/DetailBloc'
+import Agenda from '../components/routine/Agenda'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
 import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, MINUTES_JOUR, TYPES_JOUR, ajouterJours, blocEnCours, couleurBloc, dateDepuisISO,
-  disposerPlages, estTableManquante, heureDepuisMinutes, heuresAffichees, joursAutour,
-  joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs, typeJourDe,
+  LIMITES, MINUTES_JOUR, TYPES_JOUR, ajouterJours, dateDepuisISO, estTableManquante,
+  heureDepuisMinutes, heuresAffichees, joursAutour, joursDeLaSemaine, minutesDepuisHeure,
+  nouvelId, plagesBlocs, typeJourDe,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
@@ -61,7 +62,6 @@ const fmtJourMois = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'l
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const typeJour = (id) => TYPES_JOUR.find((t) => t.id === id)
 const labelType = (id) => typeJour(id)?.label ?? id
-const h = (minutes) => heureDepuisMinutes(minutes).replace(':', 'h')
 
 /** « 9 – 11 décembre », ou « 30 novembre – 2 décembre » à cheval sur deux mois. */
 function titrePeriode(debut, fin) {
@@ -562,222 +562,5 @@ function Cadre({ children, sousTitre = null }) {
       </header>
       {children}
     </div>
-  )
-}
-
-// ============================================================================
-// Agenda
-// ============================================================================
-
-/**
- * Grille heures × jours. La hauteur d'une heure est une variable CSS (--h),
- * plus grande sur PC ; tout le placement se fait en calc(var(--h) * …).
- */
-function Agenda({
-  colonnes, programme, plagesParType, heures, aujourdhui, maintenant, coches, onOuvrir, onCreneau,
-  onGlisser = null,
-}) {
-  const nbHeures = heures.fin - heures.debut
-  const depart = useRef(null)
-  const gabarit = { gridTemplateColumns: `2.25rem repeat(${colonnes.length}, minmax(0, 1fr))` }
-  const sansHeure = colonnes.map((c) => (programme[c.type] ?? []).filter((b) => minutesDepuisHeure(b.heure) === null))
-  const aSansHeure = sansHeure.some((l) => l.length > 0)
-
-  function surCreneau(e, type) {
-    if (e.target !== e.currentTarget) return // clic sur un bloc
-    const r = e.currentTarget.getBoundingClientRect()
-    const minutes = heures.debut * 60 + ((e.clientY - r.top) / r.height) * nbHeures * 60
-    onCreneau(type, Math.max(0, Math.floor(minutes / 30) * 30))
-  }
-
-  // Glisser du doigt (téléphone) : à gauche = jour suivant, à droite = jour
-  // précédent. Geste franchement horizontal seulement, pour ne pas gêner
-  // le défilement vertical ; un glissé ne déclenche pas de clic.
-  const glisser = onGlisser && {
-    onTouchStart: (e) => {
-      const t = e.touches[0]
-      depart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
-    },
-    onTouchEnd: (e) => {
-      const d = depart.current
-      depart.current = null
-      if (!d) return
-      const t = e.changedTouches[0]
-      const dx = t.clientX - d.x
-      const dy = t.clientY - d.y
-      if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) onGlisser(dx < 0 ? 1 : -1)
-    },
-  }
-
-  return (
-    <section className="surface-velin p-1.5 md:p-3 [--h:44px] md:[--h:52px]" aria-label="Agenda" {...glisser}>
-      {/* En-têtes des jours */}
-      <div className="grid" style={gabarit}>
-        <span aria-hidden="true" />
-        {colonnes.map((c) => {
-          const estAujourdhui = c.date === aujourdhui && c.type !== 'vacances'
-          return (
-            <div key={c.date} className="flex flex-col items-center gap-1 pb-2 min-w-0" aria-hidden="true">
-              <span className={`text-[10px] md:text-[11px] uppercase tracking-wider font-medium ${estAujourdhui ? 'text-encre font-semibold' : 'text-encre-tertiaire'}`}>
-                {c.court}
-              </span>
-              {c.type !== 'vacances' && (
-                <span
-                  className={`grid place-items-center w-7 h-7 md:w-8 md:h-8 rounded-full t-chiffre-sm
-                    ${estAujourdhui ? 'bg-or text-velin-clair' : 'text-encre'}`}
-                >
-                  {dateDepuisISO(c.date).getDate()}
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Blocs sans heure (anciens blocs) */}
-      {aSansHeure && (
-        <div className="grid border-t border-encre/[0.08] py-1" style={gabarit}>
-          <span className="t-meta text-[10px] self-center text-right pr-1.5" aria-hidden="true">—</span>
-          {colonnes.map((c, i) => (
-            <ul key={c.date} className="min-w-0 space-y-0.5 px-px" aria-label={`${c.long} — blocs sans heure`}>
-              {sansHeure[i].map((b) => (
-                <li key={b.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOuvrir(c.type, c.date, b.id)}
-                    className="w-full min-h-[28px] px-1 rounded text-left text-[10px] md:text-xs font-medium text-encre truncate"
-                    style={{ background: `color-mix(in srgb, ${couleurBloc(b.couleur)} 22%, transparent)` }}
-                  >
-                    {b.emoji} {b.titre}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </div>
-      )}
-
-      {/* Corps : heures + colonnes */}
-      <div className="grid border-t border-encre/[0.08]" style={gabarit}>
-        {/* Axe des heures */}
-        <div className="relative" style={{ height: `calc(var(--h) * ${nbHeures})` }} aria-hidden="true">
-          {Array.from({ length: nbHeures }, (_, i) => heures.debut + i).filter((x) => x > heures.debut).map((heure) => (
-            <span
-              key={heure}
-              className="absolute right-1.5 -translate-y-1/2 text-[10px] md:text-[11px] tabular-nums text-encre-tertiaire"
-              style={{ top: `calc(var(--h) * ${heure - heures.debut})` }}
-            >
-              {heure}h
-            </span>
-          ))}
-        </div>
-
-        {colonnes.map((c) => (
-          <Colonne
-            key={c.date}
-            colonne={c}
-            plages={plagesParType[c.type]}
-            heures={heures}
-            aujourdhui={aujourdhui}
-            maintenant={maintenant}
-            coches={coches.get(c.date)}
-            onOuvrir={(blocId) => onOuvrir(c.type, c.date, blocId)}
-            onClic={(e) => surCreneau(e, c.type)}
-          />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOuvrir, onClic }) {
-  const nbHeures = heures.fin - heures.debut
-  const estAujourdhui = colonne.date === aujourdhui
-  const enCoursId = estAujourdhui ? blocEnCours(plages, maintenant) : null
-  const disposees = useMemo(() => disposerPlages(plages), [plages])
-  const cochable = colonne.date <= aujourdhui
-  const ligneMaintenant = estAujourdhui && maintenant >= heures.debut * 60 && maintenant < heures.fin * 60
-
-  return (
-    <section
-      aria-label={colonne.long}
-      onClick={onClic}
-      className={`relative min-w-0 border-l border-encre/[0.08] cursor-pointer ${estAujourdhui && colonne.type !== 'vacances' ? 'bg-or/[0.05]' : ''}`}
-      style={{
-        height: `calc(var(--h) * ${nbHeures})`,
-        // Une ligne fine par heure
-        backgroundImage: 'linear-gradient(to bottom, color-mix(in srgb, var(--encre) 7%, transparent) 1px, transparent 1px)',
-        backgroundSize: '100% var(--h)',
-      }}
-    >
-      <ul>
-        {disposees.map(({ bloc, debut, fin, colonne: col, colonnes }) => {
-          const couleur = couleurBloc(bloc.couleur)
-          const duree = fin - debut
-          const faits = bloc.items.filter((it) => coches?.has(it.id)).length
-          const termine = cochable && bloc.items.length > 0 && faits === bloc.items.length
-          const enCours = bloc.id === enCoursId
-          const plage = `${h(debut)} à ${fin >= MINUTES_JOUR ? 'minuit' : h(fin)}`
-          return (
-            <li key={bloc.id}>
-              <button
-                type="button"
-                onClick={() => onOuvrir(bloc.id)}
-                aria-label={[
-                  plage, bloc.titre,
-                  bloc.items.length ? (cochable ? `${faits} sur ${bloc.items.length} faits` : `${bloc.items.length} éléments`) : '',
-                  enCours ? 'en cours' : '',
-                ].filter(Boolean).join(', ')}
-                aria-current={enCours ? 'time' : undefined}
-                className={`absolute overflow-hidden rounded-[5px] md:rounded-md px-1 md:px-1.5 py-0.5 text-left
-                  transition-shadow duration-200 hover:shadow-md hover:z-10
-                  ${enCours ? 'ring-2 ring-or z-[5]' : ''}`}
-                style={{
-                  top: `calc(var(--h) * ${(debut / 60) - heures.debut} + 1px)`,
-                  height: `max(1.25rem, calc(var(--h) * ${duree / 60} - 2px))`,
-                  left: `calc(${(col / colonnes) * 100}% + 1px)`,
-                  width: `calc(${100 / colonnes}% - 2px)`,
-                  // Liseré de couleur à gauche seulement (le reset des boutons
-                  // met border: none ; on fixe largeur + style ici).
-                  borderStyle: 'solid',
-                  borderWidth: '0 0 0 3px',
-                  borderLeftColor: couleur,
-                  background: `color-mix(in srgb, ${couleur} ${termine ? 10 : 20}%, var(--velin-clair))`,
-                }}
-              >
-                {/* Titre sur une ligne, coupé net si la colonne est trop étroite */}
-                <span className={`block text-[11px] md:text-xs font-medium leading-tight whitespace-nowrap overflow-hidden ${termine ? 'text-encre-tertiaire' : 'text-encre'}`}>
-                  {bloc.emoji && <span className="mr-0.5" aria-hidden="true">{bloc.emoji}</span>}
-                  {bloc.titre}
-                </span>
-                {/* Horaire : dès 1 h sur PC ; sur téléphone (heure = 44 px), dès
-                    1 h 30 pour laisser la place au compteur. */}
-                {duree >= 60 && (
-                  <span className={`${duree >= 90 ? 'block' : 'hidden md:block'} text-[10px] md:text-[11px] leading-tight tabular-nums whitespace-nowrap overflow-hidden text-encre-secondaire mt-0.5`} aria-hidden="true">
-                    {h(debut)} – {fin >= MINUTES_JOUR ? '24h00' : h(fin)}
-                  </span>
-                )}
-                {bloc.items.length > 0 && cochable && duree >= 30 && (
-                  // Mobile (heure = 44 px) : le compteur ne tient que dans un bloc d'au moins 1 h
-                  <span className={`${duree >= 60 ? 'flex' : 'hidden md:flex'} items-center gap-0.5 text-[10px] md:text-[11px] leading-tight tabular-nums text-encre-secondaire mt-0.5`} aria-hidden="true">
-                    {termine ? <Check size={11} strokeWidth={3} className="text-or" /> : `${faits}/${bloc.items.length}`}
-                  </span>
-                )}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-
-      {ligneMaintenant && (
-        <span
-          className="absolute left-0 right-0 z-[6] h-0.5 pointer-events-none"
-          style={{ top: `calc(var(--h) * ${(maintenant / 60) - heures.debut})`, background: 'var(--rouge)' }}
-          aria-hidden="true"
-        >
-          <span className="absolute -left-1 -top-[3px] w-2 h-2 rounded-full" style={{ background: 'var(--rouge)' }} />
-        </span>
-      )}
-    </section>
   )
 }
