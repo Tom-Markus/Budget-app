@@ -1,52 +1,57 @@
 /**
  * src/pages/ProgrammeDuJour.jsx — Routine > Programme du jour
  * ----------------------------------------------------------------------------
- * Une « journée type » par jour de la semaine + une pour les vacances.
- * Chaque utilisateur construit la sienne (vide au départ) :
- *   bloc  = repère de la journée (🌅 Morning — 06:45), avec note et couleur ;
- *   élément = ce qu'on y fait (Douche froide — 10 min).
+ * Agenda de la semaine, façon Google Agenda : une colonne par jour (lundi →
+ * dimanche), l'heure à la verticale, chaque bloc posé à sa place.
+ * Chaque utilisateur construit sa « semaine type » (vide au départ) :
+ *   bloc    = moment de la journée (🌅 Morning, 06:45 → 07:30), couleur, note ;
+ *   élément = ce qu'on y fait (Douche froide — 10 min), à cocher.
  *
- *   - Ouvre sur le programme d'aujourd'hui (ou Vacances si le mode vacances
- *     est activé) ; les autres jours restent consultables.
- *   - Aujourd'hui : éléments à cocher, progression, bloc « En cours » et
- *     « À venir » selon l'heure.
- *   - Mode « Modifier » : ajouter / modifier / réordonner / supprimer des
- *     blocs, ou copier le programme d'un autre jour.
+ *   - Onglet « Vacances » : un programme à part, pour les jours de congé.
+ *   - Toucher un bloc : sa fiche (éléments à cocher, Modifier, Supprimer).
+ *   - Toucher un créneau vide : nouveau bloc à cette heure.
+ *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
+ *   - « Copier un jour » : reprendre le programme d'un jour sur un autre.
+ *   - Les éléments se cochent pour aujourd'hui et les jours passés de la
+ *     semaine (rattrapage), pas pour les jours à venir.
  *
  * Données : Supabase (migration 011). Les modifications partent ~0,7 s après
- * la dernière action (une seule requête pour plusieurs changements rapides),
- * et tout ce qui est en attente part quand on quitte la page.
- * Le mode vacances est un réglage de l'appareil (localStorage).
+ * la dernière action (une requête pour plusieurs changements rapides), et
+ * tout ce qui est en attente part quand on quitte la page.
  * ----------------------------------------------------------------------------
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import {
-  ArrowDown, ArrowUp, Check, Copy, Palmtree, Pencil, Plus, Trash2,
-} from 'lucide-react'
+import { Check, Copy, Palmtree, Plus, CalendarDays } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import { useAujourdhui } from '../hooks/useAujourdhui'
 import PopupConfirmation from '../components/PopupConfirmation'
 import FormulaireBloc from '../components/routine/FormulaireBloc'
+import DetailBloc from '../components/routine/DetailBloc'
 import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, TYPES_JOUR, couleurBloc, dateDepuisISO, estTableManquante, etatBlocs,
-  nouvelId, typeJourDe,
+  LIMITES, MINUTES_JOUR, TYPES_JOUR, blocEnCours, couleurBloc, dateDepuisISO, disposerPlages,
+  estTableManquante, heureDepuisMinutes, heuresAffichees, joursDeLaSemaine, minutesDepuisHeure,
+  nouvelId, plagesBlocs, typeJourDe,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
-const CLE_VACANCES = 'tc:routine:vacances'
+// Ancienne clé de l'interrupteur « Je suis en vacances » : « 1 » ouvre
+// désormais directement l'onglet Vacances (même sens, rien ne se perd).
+const CLE_VUE = 'tc:routine:vacances'
 const DELAI_SAUVEGARDE = 700
+const JOURS_SEMAINE = TYPES_JOUR.filter((t) => t.id !== 'vacances')
+const AUCUNE_COCHE = new Set()
 
 const fmtDate = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const labelType = (id) => TYPES_JOUR.find((t) => t.id === id)?.label ?? id
+const h = (minutes) => heureDepuisMinutes(minutes).replace(':', 'h')
 
-function lireVacances() {
-  try { return localStorage.getItem(CLE_VACANCES) === '1' } catch { return false }
+function lireVue() {
+  try { return localStorage.getItem(CLE_VUE) === '1' ? 'vacances' : 'semaine' } catch { return 'semaine' }
 }
 
 function minutesMaintenant() {
@@ -54,13 +59,15 @@ function minutesMaintenant() {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-/** Copie profonde avec de nouveaux id (les coches d'un jour ne se mélangent pas). */
-function copierBlocs(blocs) {
-  return blocs.map((b) => ({
-    ...b,
-    id: nouvelId(),
-    items: b.items.map((it) => ({ ...it, id: nouvelId() })),
-  }))
+/** Copie profonde avec de nouveaux id (les coches de deux jours ne se mélangent pas). */
+function copierBloc(b) {
+  return { ...b, id: nouvelId(), items: b.items.map((it) => ({ ...it, id: nouvelId() })) }
+}
+
+/** Blocs triés par heure de début (sans heure : à la fin). */
+function trier(blocs) {
+  const cle = (b) => minutesDepuisHeure(b.heure) ?? MINUTES_JOUR
+  return [...blocs].sort((a, b) => cle(a) - cle(b))
 }
 
 export default function ProgrammeDuJour() {
@@ -71,22 +78,21 @@ export default function ProgrammeDuJour() {
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
   const [programme, setProgramme] = useState({}) // typeJour → blocs[]
-  const [coches, setCoches] = useState(() => new Set())
-  const [vacances, setVacances] = useState(lireVacances)
-  const typeAujourdhui = vacances ? 'vacances' : typeJourDe(aujourdhui)
-  const [typeChoisi, setTypeChoisi] = useState(typeAujourdhui)
-  const [edition, setEdition] = useState(false)
-  const [formulaire, setFormulaire] = useState(null) // { bloc: objet | null }
-  const [aSupprimer, setASupprimer] = useState(null)
-  const [copie, setCopie] = useState({ source: '', confirmer: false })
+  const [coches, setCoches] = useState(() => new Map()) // jour → Set<idItem>
+  const [vue, setVue] = useState(lireVue) // semaine | vacances
+  const [detail, setDetail] = useState(null) // { type, date, blocId }
+  const [formulaire, setFormulaire] = useState(null) // { type?, bloc?, initial?, joursInitiaux? }
+  const [aSupprimer, setASupprimer] = useState(null) // { type, bloc }
+  const [copie, setCopie] = useState(null) // { source, cible, confirmer }
   const [maintenant, setMaintenant] = useState(minutesMaintenant)
 
-  // Le jour change (minuit, mode vacances) : on suit si on regardait « aujourd'hui ».
-  const [typePrecedent, setTypePrecedent] = useState(typeAujourdhui)
-  if (typePrecedent !== typeAujourdhui) {
-    setTypePrecedent(typeAujourdhui)
-    if (typeChoisi === typePrecedent) setTypeChoisi(typeAujourdhui)
-  }
+  // Changements pas encore envoyés à Supabase (voir « Sauvegardes groupées »)
+  const attente = useRef({ programme: {}, coches: {} })
+  const minuteur = useRef(null)
+
+  const semaine = useMemo(() => joursDeLaSemaine(aujourdhui), [aujourdhui])
+  const lundi = semaine[0]
+  const dimanche = semaine[6]
 
   useEffect(() => {
     const t = setInterval(() => setMaintenant(minutesMaintenant()), 30_000)
@@ -110,27 +116,32 @@ export default function ProgrammeDuJour() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { charger() }, [charger])
 
-  // Coches du jour (rechargées au passage de minuit)
+  // Coches de la semaine (rechargées quand on change de semaine)
   useEffect(() => {
     if (!user) return
     let actif = true
-    api.chargerCochesProgramme(user.id, aujourdhui)
-      .then((ids) => { if (actif) setCoches(ids) })
+    api.chargerCochesProgrammePeriode(user.id, lundi, dimanche)
+      .then((parJour) => {
+        if (!actif) return
+        // Garde ce qui attend encore d'être envoyé (coché pendant le chargement)
+        setCoches(() => {
+          const next = new Map(parJour)
+          for (const [jour, ids] of Object.entries(attente.current.coches)) next.set(jour, ids)
+          return next
+        })
+      })
       .catch((e) => {
         if (actif && !estTableManquante(e.cause)) {
           showToast({ type: 'erreur', message: e.message, duration: 3000 })
         }
       })
     return () => { actif = false }
-  }, [user, aujourdhui, showToast])
+  }, [user, lundi, dimanche, showToast])
 
   // ------------------------------------------------------------ Sauvegardes groupées
   const userRef = useRef(user)
   const toastRef = useRef(showToast)
   useEffect(() => { userRef.current = user; toastRef.current = showToast })
-
-  const attente = useRef({ programme: {}, coches: {} })
-  const minuteur = useRef(null)
 
   const vider = useCallback(async () => {
     clearTimeout(minuteur.current)
@@ -164,39 +175,68 @@ export default function ProgrammeDuJour() {
 
   function changerBlocs(type, transformer) {
     setProgramme((prev) => {
-      const blocs = transformer(prev[type] ?? [])
+      const blocs = trier(transformer(prev[type] ?? []))
       attente.current.programme[type] = blocs
       return { ...prev, [type]: blocs }
     })
     planifier()
   }
 
-  function basculerItem(id) {
+  function basculerItem(jour, id) {
     setCoches((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
-      attente.current.coches[aujourdhui] = next
+      const next = new Map(prev)
+      const ids = new Set(next.get(jour) ?? [])
+      if (ids.has(id)) ids.delete(id); else ids.add(id)
+      next.set(jour, ids)
+      attente.current.coches[jour] = ids
       return next
     })
     planifier()
   }
 
-  function changerVacances() {
-    const v = !vacances
-    setVacances(v)
-    try { localStorage.setItem(CLE_VACANCES, v ? '1' : '0') } catch { /* stockage indisponible */ }
+  function choisirVue(v) {
+    setVue(v)
+    try { localStorage.setItem(CLE_VUE, v === 'vacances' ? '1' : '0') } catch { /* stockage indisponible */ }
   }
 
   // ------------------------------------------------------------ Dérivés
-  const blocs = useMemo(() => programme[typeChoisi] ?? [], [programme, typeChoisi])
-  const estAujourdhui = typeChoisi === typeAujourdhui
-  const { enCoursId, aVenirId } = useMemo(
-    () => (estAujourdhui ? etatBlocs(blocs, maintenant) : { enCoursId: null, aVenirId: null }),
-    [estAujourdhui, blocs, maintenant]
+  const colonnes = useMemo(() => (
+    vue === 'vacances'
+      ? [{ type: 'vacances', date: aujourdhui, court: 'Vacances', long: 'Vacances' }]
+      : JOURS_SEMAINE.map((t, i) => ({
+        type: t.id,
+        date: semaine[i],
+        court: t.court,
+        long: majuscule(fmtDate.format(dateDepuisISO(semaine[i]))),
+      }))
+  ), [vue, aujourdhui, semaine])
+
+  const plagesParType = useMemo(() => {
+    const r = {}
+    for (const t of TYPES_JOUR) r[t.id] = plagesBlocs(programme[t.id] ?? [])
+    return r
+  }, [programme])
+
+  const heures = useMemo(
+    () => heuresAffichees(colonnes.flatMap((c) => plagesParType[c.type])),
+    [colonnes, plagesParType]
   )
-  const tousItems = blocs.flatMap((b) => b.items)
-  const faits = tousItems.filter((it) => coches.has(it.id)).length
-  const sourcesCopie = TYPES_JOUR.filter((t) => t.id !== typeChoisi && (programme[t.id]?.length ?? 0) > 0)
+
+  const typeDuJour = vue === 'vacances' ? 'vacances' : typeJourDe(aujourdhui)
+  const itemsDuJour = (programme[typeDuJour] ?? []).flatMap((b) => b.items)
+  const cochesDuJour = coches.get(aujourdhui) ?? AUCUNE_COCHE
+  const faitsDuJour = itemsDuJour.filter((it) => cochesDuJour.has(it.id)).length
+  const typesRemplis = TYPES_JOUR.filter((t) => (programme[t.id]?.length ?? 0) > 0)
+  const vide = colonnes.every((c) => (programme[c.type]?.length ?? 0) === 0)
+
+  // Fiche ouverte : relue dans le programme (reflète une modification)
+  const cibleDetail = useMemo(() => {
+    if (!detail) return null
+    const plage = plagesParType[detail.type]?.find((p) => p.bloc.id === detail.blocId)
+    if (plage) return plage
+    const bloc = programme[detail.type]?.find((b) => b.id === detail.blocId)
+    return bloc ? { bloc, debut: 0, fin: 0 } : null
+  }, [detail, plagesParType, programme])
 
   // ------------------------------------------------------------ Rendu
   if (etat === 'chargement') return <Cadre><ChargementRoutine /></Cadre>
@@ -205,222 +245,234 @@ export default function ProgrammeDuJour() {
     return <ErreurRoutine message={erreur} onReessayer={() => { setEtat('chargement'); charger() }} />
   }
 
-  function lancerCopie() {
-    if (!copie.source) return
-    if (blocs.length > 0) { setCopie((c) => ({ ...c, confirmer: true })); return }
-    executerCopie()
+  function ouvrirNouveau(initial = null, types = null) {
+    setFormulaire({
+      bloc: null,
+      initial,
+      joursInitiaux: types ?? [typeDuJour],
+    })
   }
+
+  function enregistrerBloc(bloc, joursChoisis) {
+    const f = formulaire
+    setFormulaire(null)
+    if (f.bloc) {
+      changerBlocs(f.type, (l) => l.map((x) => (x.id === bloc.id ? bloc : x)))
+      return
+    }
+    const cibles = vue === 'vacances' ? ['vacances'] : joursChoisis
+    const pleins = []
+    cibles.forEach((type, i) => {
+      if ((programme[type]?.length ?? 0) >= LIMITES.blocs) { pleins.push(labelType(type)); return }
+      changerBlocs(type, (l) => [...l, i === 0 ? bloc : copierBloc(bloc)])
+    })
+    if (pleins.length) {
+      showToast({ type: 'erreur', message: `Maximum ${LIMITES.blocs} blocs : ${pleins.join(', ')} complet.`, duration: 3500 })
+    }
+  }
+
   function executerCopie() {
-    const source = programme[copie.source] ?? []
-    changerBlocs(typeChoisi, () => copierBlocs(source))
-    setCopie({ source: '', confirmer: false })
-    showToast({ type: 'succes', message: `Programme de ${labelType(copie.source)} copié` })
+    const { source, cible } = copie
+    changerBlocs(cible, () => (programme[source] ?? []).map(copierBloc))
+    setCopie(null)
+    showToast({ type: 'succes', message: `${labelType(source)} copié sur ${labelType(cible).toLowerCase()}` })
   }
+
+  const colonneDetail = detail && colonnes.find((c) => c.type === detail.type)
+  const dateDetail = colonneDetail?.date ?? null
+  const cochableDetail = !!dateDetail && dateDetail <= aujourdhui
 
   return (
     <Cadre
-      sousTitre={majuscule(fmtDate.format(dateDepuisISO(aujourdhui)))}
-      action={(
-        <button
-          type="button"
-          onClick={() => setEdition((v) => !v)}
-          aria-pressed={edition}
-          className={`inline-flex items-center gap-2 h-11 px-4 rounded-full text-sm font-medium border border-solid transition-colors duration-300 ease-noble
-            ${edition
-              ? 'bg-nuit text-velin-clair border-nuit'
-              : 'border-encre/[0.12] text-encre-secondaire hover:text-encre hover:border-or/50'}`}
-        >
-          {edition ? <Check size={16} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
-          {edition ? 'Terminé' : 'Modifier'}
-        </button>
+      sousTitre={(
+        <>
+          {majuscule(fmtDate.format(dateDepuisISO(aujourdhui)))}
+          {itemsDuJour.length > 0 && (
+            <span className="text-encre-tertiaire">
+              {' · '}
+              <span className="tabular-nums">{faitsDuJour}/{itemsDuJour.length}</span> fait{faitsDuJour > 1 ? 's' : ''} aujourd&rsquo;hui
+            </span>
+          )}
+        </>
       )}
     >
-      {/* ── Choix du jour ── */}
-      <section className="space-y-3" aria-label="Choix de la journée type">
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-none -mx-1 px-1 py-1">
-          {TYPES_JOUR.map((t) => {
-            const choisi = t.id === typeChoisi
-            const duJour = t.id === typeAujourdhui
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTypeChoisi(t.id)}
-                aria-pressed={choisi}
-                aria-label={`${t.label}${duJour ? " (aujourd'hui)" : ''}`}
-                className={`relative shrink-0 inline-flex items-center gap-1.5 h-11 px-4 rounded-full text-sm font-medium border border-solid transition-colors duration-300 ease-noble
-                  ${choisi
-                    ? 'bg-nuit text-velin-clair border-nuit'
-                    : 'border-encre/[0.12] text-encre-secondaire hover:text-encre hover:border-or/50'}`}
-              >
-                {t.id === 'vacances' && <Palmtree size={14} aria-hidden="true" />}
-                {t.court}
-                {duJour && (
-                  <span className={`w-1.5 h-1.5 rounded-full ${choisi ? 'bg-or-clair' : 'bg-or'}`} aria-hidden="true" />
-                )}
-              </button>
-            )
-          })}
+      {/* ── Barre d'outils ── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex p-1 rounded-full bg-encre/[0.05]" role="group" aria-label="Programme affiché">
+          {[
+            { id: 'semaine', label: 'Semaine type', Icone: CalendarDays },
+            { id: 'vacances', label: 'Vacances', Icone: Palmtree },
+          ].map(({ id, label, Icone }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={vue === id}
+              onClick={() => choisirVue(id)}
+              className={`inline-flex items-center gap-1.5 h-11 px-4 rounded-full text-sm font-medium transition-colors duration-300 ease-noble
+                ${vue === id ? 'bg-velin-clair text-encre shadow-sm' : 'text-encre-secondaire hover:text-encre'}`}
+            >
+              <Icone size={15} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={vacances}
-          onClick={changerVacances}
-          className="inline-flex items-center gap-3 min-h-[44px] text-sm text-encre-secondaire hover:text-encre"
-        >
-          <span
-            className={`relative w-10 h-6 rounded-full transition-colors duration-300 ease-noble ${vacances ? 'bg-or' : 'bg-encre/[0.15]'}`}
-            aria-hidden="true"
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-velin-clair shadow-sm transition-transform duration-300 ease-noble ${vacances ? 'translate-x-4' : ''}`}
-            />
-          </span>
-          Je suis en vacances
-        </button>
-      </section>
-
-      {/* ── Progression du jour ── */}
-      {estAujourdhui && tousItems.length > 0 && !edition && (
-        <section className="surface-velin p-4 md:p-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="t-label">Aujourd&rsquo;hui</p>
-            <p className="t-chiffre-sm">
-              {faits}<span className="text-encre-tertiaire"> / {tousItems.length}</span>
-            </p>
-          </div>
-          <div className="h-1.5 mt-3 rounded-full bg-encre/[0.07] overflow-hidden" aria-hidden="true">
-            <motion.div
-              className="h-full rounded-full bg-or"
-              initial={false}
-              animate={{ width: `${Math.round((faits / tousItems.length) * 100)}%` }}
-              transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
-            />
-          </div>
-        </section>
-      )}
-
-      {/* ── Copie depuis un autre jour (mode Modifier) ── */}
-      {edition && sourcesCopie.length > 0 && (
-        <section className="surface-velin p-4 flex flex-wrap items-center gap-2">
-          <label htmlFor="copie-source" className="t-body-secondaire mr-1">Copier le programme de</label>
-          <select
-            id="copie-source"
-            value={copie.source}
-            onChange={(e) => setCopie({ source: e.target.value, confirmer: false })}
-            className="h-11 px-3 rounded-md bg-velin-clair border border-encre/[0.12] text-encre"
-          >
-            <option value="">choisir un jour…</option>
-            {sourcesCopie.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
+        <span className="flex-1" />
+        {typesRemplis.length > 0 && (
           <button
             type="button"
-            onClick={lancerCopie}
-            disabled={!copie.source}
-            className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50 disabled:opacity-40"
+            onClick={() => setCopie({ source: typesRemplis[0].id, cible: '', confirmer: false })}
+            aria-expanded={!!copie}
+            className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
           >
             <Copy size={15} aria-hidden="true" />
-            Copier ici
+            Copier un jour
           </button>
-        </section>
-      )}
-
-      {/* ── Blocs ── */}
-      {blocs.length === 0 ? (
-        <section className="surface-velin liserer-signature p-6 md:p-8 text-center">
-          <h2 className="t-h3">Rien de prévu pour {labelType(typeChoisi).toLowerCase() === 'vacances' ? 'les vacances' : `le ${labelType(typeChoisi).toLowerCase()}`}</h2>
-          <p className="t-body-secondaire mt-2 max-w-md mx-auto">
-            Découpe ta journée en blocs (Morning, École, Soirée…) et ajoute ce que tu y fais.
-            {sourcesCopie.length > 0 && !edition && ' Tu peux aussi copier un autre jour via « Modifier ».'}
-          </p>
-          <button
-            type="button"
-            onClick={() => { setEdition(true); setFormulaire({ bloc: null }) }}
-            className="mt-6 inline-flex items-center gap-1.5 h-11 px-5 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair"
-          >
-            <Plus size={16} aria-hidden="true" />
-            Ajouter un bloc
-          </button>
-        </section>
-      ) : (
-        <ol className="relative space-y-3" aria-label={`Programme — ${labelType(typeChoisi)}`}>
-          {blocs.map((b, i) => (
-            <Bloc
-              key={b.id}
-              bloc={b}
-              dernier={i === blocs.length - 1}
-              enCours={b.id === enCoursId}
-              aVenir={b.id === aVenirId}
-              cochable={estAujourdhui && !edition}
-              coches={coches}
-              onBasculer={basculerItem}
-              edition={edition}
-              onModifier={() => setFormulaire({ bloc: b })}
-              onMonter={i > 0 ? () => changerBlocs(typeChoisi, (l) => {
-                const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n
-              }) : null}
-              onDescendre={i < blocs.length - 1 ? () => changerBlocs(typeChoisi, (l) => {
-                const n = [...l]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; return n
-              }) : null}
-              onSupprimer={() => setASupprimer(b)}
-            />
-          ))}
-        </ol>
-      )}
-
-      {edition && blocs.length > 0 && (
+        )}
         <button
           type="button"
-          onClick={() => setFormulaire({ bloc: null })}
-          disabled={blocs.length >= LIMITES.blocs}
-          className="w-full inline-flex items-center justify-center gap-1.5 h-12 rounded-lg border border-dashed border-encre/[0.2] text-sm text-encre-secondaire hover:text-encre hover:border-or/50 disabled:opacity-40"
+          onClick={() => ouvrirNouveau()}
+          className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair"
         >
           <Plus size={16} aria-hidden="true" />
           Ajouter un bloc
         </button>
+      </div>
+
+      {/* ── Copie d'un jour ── */}
+      {copie && (
+        <section className="surface-velin p-4 flex flex-wrap items-end gap-3" aria-label="Copier un jour">
+          <div>
+            <label htmlFor="copie-de" className="t-label">De</label>
+            <select
+              id="copie-de"
+              value={copie.source}
+              onChange={(e) => setCopie((c) => ({ ...c, source: e.target.value, cible: c.cible === e.target.value ? '' : c.cible }))}
+              className="block mt-1.5 h-11 px-3 rounded-md bg-velin-clair border border-encre/[0.12] text-encre"
+            >
+              {typesRemplis.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="copie-vers" className="t-label">Vers</label>
+            <select
+              id="copie-vers"
+              value={copie.cible}
+              onChange={(e) => setCopie((c) => ({ ...c, cible: e.target.value }))}
+              className="block mt-1.5 h-11 px-3 rounded-md bg-velin-clair border border-encre/[0.12] text-encre"
+            >
+              <option value="">choisir…</option>
+              {TYPES_JOUR.filter((t) => t.id !== copie.source).map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!copie.cible}
+              onClick={() => {
+                if ((programme[copie.cible]?.length ?? 0) > 0) setCopie((c) => ({ ...c, confirmer: true }))
+                else executerCopie()
+              }}
+              className="h-11 px-4 rounded-full bg-nuit text-velin-clair text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Copier
+            </button>
+            <button
+              type="button"
+              onClick={() => setCopie(null)}
+              className="h-11 px-4 rounded-full text-sm text-encre-secondaire hover:text-encre hover:bg-encre/[0.05]"
+            >
+              Annuler
+            </button>
+          </div>
+        </section>
       )}
+
+      {vide && (
+        <p className="t-body-secondaire">
+          {vue === 'vacances'
+            ? 'Ton programme de vacances est vide. '
+            : 'Ta semaine type est vide. '}
+          Touche un créneau de l&rsquo;agenda ou « Ajouter un bloc » pour commencer
+          (ex. 🌅 Morning de 06:45 à 07:30).
+        </p>
+      )}
+
+      <Agenda
+        colonnes={colonnes}
+        programme={programme}
+        plagesParType={plagesParType}
+        heures={heures}
+        aujourdhui={aujourdhui}
+        maintenant={maintenant}
+        coches={coches}
+        onOuvrir={(type, date, blocId) => setDetail({ type, date, blocId })}
+        onCreneau={(type, minutes) => ouvrirNouveau({
+          heure: heureDepuisMinutes(minutes),
+          fin: minutes + 60 < MINUTES_JOUR ? heureDepuisMinutes(minutes + 60) : '',
+        }, [type])}
+      />
+
+      <DetailBloc
+        cible={formulaire || aSupprimer ? null : cibleDetail}
+        jourLabel={colonneDetail?.long ?? labelType(detail?.type)}
+        cochable={cochableDetail}
+        aideCoches={dateDetail && dateDetail > aujourdhui ? 'Tu pourras cocher ces éléments le jour même.' : ''}
+        coches={(dateDetail && coches.get(dateDetail)) || AUCUNE_COCHE}
+        onBasculer={(id) => dateDetail && basculerItem(dateDetail, id)}
+        onModifier={() => {
+          setFormulaire({ type: detail.type, bloc: cibleDetail.bloc })
+          setDetail(null)
+        }}
+        onSupprimer={() => {
+          setASupprimer({ type: detail.type, bloc: cibleDetail.bloc })
+          setDetail(null)
+        }}
+        onFermer={() => setDetail(null)}
+      />
 
       <FormulaireBloc
         ouvert={!!formulaire}
         bloc={formulaire?.bloc ?? null}
-        typeLabel={labelType(typeChoisi)}
+        initial={formulaire?.initial ?? null}
+        typeLabel={formulaire?.bloc
+          ? labelType(formulaire.type)
+          : vue === 'vacances' ? 'Vacances' : 'Semaine type'}
+        joursChoix={vue === 'vacances' ? null : JOURS_SEMAINE}
+        joursInitiaux={formulaire?.joursInitiaux ?? []}
         onFermer={() => setFormulaire(null)}
-        onEnregistrer={(bloc) => {
-          changerBlocs(typeChoisi, (l) => (
-            l.some((x) => x.id === bloc.id) ? l.map((x) => (x.id === bloc.id ? bloc : x)) : [...l, bloc]
-          ))
-          setFormulaire(null)
-        }}
+        onEnregistrer={enregistrerBloc}
       />
 
       <PopupConfirmation
         isOpen={!!aSupprimer}
         onClose={() => setASupprimer(null)}
-        title={aSupprimer ? `Supprimer « ${aSupprimer.titre} » ?` : ''}
-        message={aSupprimer?.items.length
-          ? `Le bloc et ses ${aSupprimer.items.length} élément${aSupprimer.items.length > 1 ? 's' : ''} seront retirés du ${labelType(typeChoisi).toLowerCase()}.`
-          : 'Le bloc sera retiré de cette journée type.'}
+        title={aSupprimer ? `Supprimer « ${aSupprimer.bloc.titre} » ?` : ''}
+        message={aSupprimer
+          ? `Le bloc sera retiré du programme : ${labelType(aSupprimer.type).toLowerCase()}.`
+          : ''}
         tone="destructive"
         actions={[
           { label: 'Annuler', variant: 'ghost', onClick: () => setASupprimer(null) },
           {
             label: 'Supprimer', variant: 'destructive',
             onClick: () => {
-              const id = aSupprimer?.id
+              const cible = aSupprimer
               setASupprimer(null)
-              if (id) changerBlocs(typeChoisi, (l) => l.filter((x) => x.id !== id))
+              if (cible) changerBlocs(cible.type, (l) => l.filter((x) => x.id !== cible.bloc.id))
             },
           },
         ]}
       />
 
       <PopupConfirmation
-        isOpen={copie.confirmer}
-        onClose={() => setCopie((c) => ({ ...c, confirmer: false }))}
-        title={`Remplacer le programme du ${labelType(typeChoisi).toLowerCase()} ?`}
-        message={`Ses ${blocs.length} bloc${blocs.length > 1 ? 's' : ''} actuel${blocs.length > 1 ? 's' : ''} seront remplacés par ceux de ${labelType(copie.source).toLowerCase()}.`}
+        isOpen={!!copie?.confirmer}
+        onClose={() => setCopie((c) => (c ? { ...c, confirmer: false } : c))}
+        title={copie ? `Remplacer le programme : ${labelType(copie.cible).toLowerCase()} ?` : ''}
+        message={copie
+          ? `Ses ${programme[copie.cible]?.length ?? 0} bloc(s) seront remplacés par ceux de ${labelType(copie.source).toLowerCase()}.`
+          : ''}
         tone="destructive"
         actions={[
           { label: 'Annuler', variant: 'ghost', onClick: () => setCopie((c) => ({ ...c, confirmer: false })) },
@@ -431,156 +483,210 @@ export default function ProgrammeDuJour() {
   )
 }
 
-function Cadre({ children, action = null, sousTitre = '' }) {
+function Cadre({ children, sousTitre = null }) {
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="t-label">Routine</p>
-          <h1 className="t-h1 mt-1">Programme du jour</h1>
-          {sousTitre && <p className="t-body-secondaire mt-1">{sousTitre}</p>}
-        </div>
-        {action}
+    <div className="max-w-6xl mx-auto space-y-4">
+      <header>
+        <p className="t-label">Routine</p>
+        <h1 className="t-h1 mt-1">Programme du jour</h1>
+        {sousTitre && <p className="t-body-secondaire mt-1">{sousTitre}</p>}
       </header>
       {children}
     </div>
   )
 }
 
-function Bloc({
-  bloc, dernier, enCours, aVenir, cochable, coches, onBasculer,
-  edition, onModifier, onMonter, onDescendre, onSupprimer,
+// ============================================================================
+// Agenda
+// ============================================================================
+
+/**
+ * Grille heures × jours. La hauteur d'une heure est une variable CSS (--h),
+ * plus grande sur PC ; tout le placement se fait en calc(var(--h) * …).
+ */
+function Agenda({
+  colonnes, programme, plagesParType, heures, aujourdhui, maintenant, coches, onOuvrir, onCreneau,
 }) {
-  const couleur = couleurBloc(bloc.couleur)
-  const faits = bloc.items.filter((it) => coches.has(it.id)).length
+  const nbHeures = heures.fin - heures.debut
+  const gabarit = { gridTemplateColumns: `2.25rem repeat(${colonnes.length}, minmax(0, 1fr))` }
+  const sansHeure = colonnes.map((c) => (programme[c.type] ?? []).filter((b) => minutesDepuisHeure(b.heure) === null))
+  const aSansHeure = sansHeure.some((l) => l.length > 0)
+
+  function surCreneau(e, type) {
+    if (e.target !== e.currentTarget) return // clic sur un bloc
+    const r = e.currentTarget.getBoundingClientRect()
+    const minutes = heures.debut * 60 + ((e.clientY - r.top) / r.height) * nbHeures * 60
+    onCreneau(type, Math.max(0, Math.floor(minutes / 30) * 30))
+  }
 
   return (
-    <li className="relative pl-7">
-      {/* Fil de la journée */}
-      {!dernier && (
-        <span className="absolute left-[9px] top-7 -bottom-3 w-px bg-encre/[0.12]" aria-hidden="true" />
-      )}
-      <span
-        className={`absolute left-[3px] top-5 w-[13px] h-[13px] rounded-full ring-4 ring-velin ${enCours ? 'animate-pulse-or' : ''}`}
-        style={{ background: couleur }}
-        aria-hidden="true"
-      />
+    <section className="surface-velin p-1.5 md:p-3 [--h:44px] md:[--h:52px]" aria-label="Agenda">
+      {/* En-têtes des jours */}
+      <div className="grid" style={gabarit}>
+        <span aria-hidden="true" />
+        {colonnes.map((c) => {
+          const estAujourdhui = c.date === aujourdhui && c.type !== 'vacances'
+          return (
+            <div key={c.type} className="flex flex-col items-center gap-1 pb-2 min-w-0" aria-hidden="true">
+              <span className={`text-[10px] md:text-[11px] uppercase tracking-wider font-medium ${estAujourdhui ? 'text-encre font-semibold' : 'text-encre-tertiaire'}`}>
+                {c.court}
+              </span>
+              {c.type !== 'vacances' && (
+                <span
+                  className={`grid place-items-center w-7 h-7 md:w-8 md:h-8 rounded-full t-chiffre-sm
+                    ${estAujourdhui ? 'bg-or text-velin-clair' : 'text-encre'}`}
+                >
+                  {dateDepuisISO(c.date).getDate()}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
 
-      <article
-        className={`surface-velin p-4 md:p-5 transition-shadow duration-300 ease-noble ${enCours ? 'shadow-md' : ''}`}
-        style={enCours ? { borderColor: `color-mix(in srgb, ${couleur} 55%, transparent)` } : undefined}
-        aria-current={enCours ? 'time' : undefined}
-      >
-        <header className="flex items-start justify-between gap-3">
-          <h2 className="t-titre-mini-enveloppe min-w-0">
-            {bloc.emoji && <span className="mr-1.5" aria-hidden="true">{bloc.emoji}</span>}
-            {bloc.titre}
-          </h2>
-          <div className="flex items-center gap-2 shrink-0">
-            {enCours && (
-              <span className="t-label text-[0.6875rem] rounded-full px-2 py-0.5 bg-or text-velin-clair">En cours</span>
-            )}
-            {aVenir && (
-              <span className="t-label text-[0.6875rem] rounded-full px-2 py-0.5 ring-1 ring-inset ring-or/50">À venir</span>
-            )}
-            {bloc.heure && <span className="t-chiffre-sm text-encre-secondaire">{bloc.heure.replace(':', 'h')}</span>}
-          </div>
-        </header>
-
-        {bloc.note && <p className="t-meta italic mt-1">{bloc.note}</p>}
-
-        {bloc.items.length > 0 && (
-          <ul className={`${cochable ? 'mt-2 -mx-2' : 'mt-3 space-y-1.5'}`}>
-            {bloc.items.map((it) => {
-              const fait = coches.has(it.id)
-              if (!cochable) {
-                return (
-                  <li key={it.id} className="flex items-baseline justify-between gap-3 t-body-secondaire">
-                    <span className="flex items-baseline gap-2 min-w-0">
-                      <span className="w-1 h-1 rounded-full bg-encre-tertiaire shrink-0 translate-y-[-3px]" aria-hidden="true" />
-                      <span className="min-w-0">{it.label}</span>
-                    </span>
-                    {it.duree && <span className="t-meta shrink-0 tabular-nums">{it.duree}</span>}
-                  </li>
-                )
-              }
-              return (
-                <li key={it.id}>
+      {/* Blocs sans heure (anciens blocs) */}
+      {aSansHeure && (
+        <div className="grid border-t border-encre/[0.08] py-1" style={gabarit}>
+          <span className="t-meta text-[10px] self-center text-right pr-1.5" aria-hidden="true">—</span>
+          {colonnes.map((c, i) => (
+            <ul key={c.type} className="min-w-0 space-y-0.5 px-px" aria-label={`${c.long} — blocs sans heure`}>
+              {sansHeure[i].map((b) => (
+                <li key={b.id}>
                   <button
                     type="button"
-                    role="checkbox"
-                    aria-checked={fait}
-                    onClick={() => onBasculer(it.id)}
-                    className="w-full flex items-center gap-3 min-h-[44px] px-2 rounded-md text-left hover:bg-encre/[0.04]"
+                    onClick={() => onOuvrir(c.type, c.date, b.id)}
+                    className="w-full min-h-[28px] px-1 rounded text-left text-[10px] md:text-xs font-medium text-encre truncate"
+                    style={{ background: `color-mix(in srgb, ${couleurBloc(b.couleur)} 22%, transparent)` }}
                   >
-                    <span
-                      className={`grid place-items-center shrink-0 w-[22px] h-[22px] rounded-full border-2 transition-colors duration-300 ease-noble
-                        ${fait ? 'bg-or border-or text-velin-clair' : 'border-encre/[0.2] text-transparent'}`}
-                      aria-hidden="true"
-                    >
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                    <span className={`flex-1 min-w-0 transition-colors duration-300 ${fait ? 'line-through text-encre-tertiaire' : 'text-encre'}`}>
-                      {it.label}
-                    </span>
-                    {it.duree && <span className="t-meta shrink-0 tabular-nums">{it.duree}</span>}
+                    {b.emoji} {b.titre}
                   </button>
                 </li>
-              )
-            })}
-          </ul>
-        )}
+              ))}
+            </ul>
+          ))}
+        </div>
+      )}
 
-        {cochable && bloc.items.length > 1 && faits === bloc.items.length && (
-          <p className="t-meta mt-2 flex items-center gap-1">
-            <Check size={13} strokeWidth={2.5} className="text-or" aria-hidden="true" />
-            Bloc terminé
-          </p>
-        )}
+      {/* Corps : heures + colonnes */}
+      <div className="grid border-t border-encre/[0.08]" style={gabarit}>
+        {/* Axe des heures */}
+        <div className="relative" style={{ height: `calc(var(--h) * ${nbHeures})` }} aria-hidden="true">
+          {Array.from({ length: nbHeures }, (_, i) => heures.debut + i).filter((x) => x > heures.debut).map((heure) => (
+            <span
+              key={heure}
+              className="absolute right-1.5 -translate-y-1/2 text-[10px] md:text-[11px] tabular-nums text-encre-tertiaire"
+              style={{ top: `calc(var(--h) * ${heure - heures.debut})` }}
+            >
+              {heure}h
+            </span>
+          ))}
+        </div>
 
-        {edition && (
-          <div className="flex items-center gap-1 mt-3 pt-3 border-t border-encre/[0.08]">
-            <button
-              type="button"
-              onClick={onModifier}
-              className="inline-flex items-center gap-1.5 h-11 px-3 rounded-full text-sm text-encre-secondaire hover:text-encre hover:bg-encre/[0.05]"
-            >
-              <Pencil size={15} aria-hidden="true" />
-              Modifier
-            </button>
-            <span className="flex-1" />
-            <BoutonIcone label={`Monter ${bloc.titre}`} onClick={onMonter ?? undefined} disabled={!onMonter}>
-              <ArrowUp size={16} />
-            </BoutonIcone>
-            <BoutonIcone label={`Descendre ${bloc.titre}`} onClick={onDescendre ?? undefined} disabled={!onDescendre}>
-              <ArrowDown size={16} />
-            </BoutonIcone>
-            <button
-              type="button"
-              onClick={onSupprimer}
-              aria-label={`Supprimer ${bloc.titre}`}
-              title="Supprimer"
-              className="grid place-items-center w-11 h-11 rounded-full text-encre-tertiaire hover:text-rouge hover:bg-rouge/10"
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </article>
-    </li>
+        {colonnes.map((c) => (
+          <Colonne
+            key={c.type}
+            colonne={c}
+            plages={plagesParType[c.type]}
+            heures={heures}
+            aujourdhui={aujourdhui}
+            maintenant={maintenant}
+            coches={coches.get(c.date)}
+            onOuvrir={(blocId) => onOuvrir(c.type, c.date, blocId)}
+            onClic={(e) => surCreneau(e, c.type)}
+          />
+        ))}
+      </div>
+    </section>
   )
 }
 
-function BoutonIcone({ label, children, ...props }) {
+function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOuvrir, onClic }) {
+  const nbHeures = heures.fin - heures.debut
+  const estAujourdhui = colonne.date === aujourdhui
+  const enCoursId = estAujourdhui ? blocEnCours(plages, maintenant) : null
+  const disposees = useMemo(() => disposerPlages(plages), [plages])
+  const cochable = colonne.date <= aujourdhui
+  const ligneMaintenant = estAujourdhui && maintenant >= heures.debut * 60 && maintenant < heures.fin * 60
+
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="grid place-items-center w-11 h-11 rounded-full text-encre-secondaire hover:text-encre hover:bg-encre/[0.05] disabled:opacity-30 disabled:cursor-not-allowed"
-      {...props}
+    <section
+      aria-label={colonne.long}
+      onClick={onClic}
+      className={`relative min-w-0 border-l border-encre/[0.08] cursor-pointer ${estAujourdhui && colonne.type !== 'vacances' ? 'bg-or/[0.05]' : ''}`}
+      style={{
+        height: `calc(var(--h) * ${nbHeures})`,
+        // Une ligne fine par heure
+        backgroundImage: 'linear-gradient(to bottom, color-mix(in srgb, var(--encre) 7%, transparent) 1px, transparent 1px)',
+        backgroundSize: '100% var(--h)',
+      }}
     >
-      {children}
-    </button>
+      <ul>
+        {disposees.map(({ bloc, debut, fin, colonne: col, colonnes }) => {
+          const couleur = couleurBloc(bloc.couleur)
+          const duree = fin - debut
+          const faits = bloc.items.filter((it) => coches?.has(it.id)).length
+          const termine = cochable && bloc.items.length > 0 && faits === bloc.items.length
+          const enCours = bloc.id === enCoursId
+          const plage = `${h(debut)} à ${fin >= MINUTES_JOUR ? 'minuit' : h(fin)}`
+          return (
+            <li key={bloc.id}>
+              <button
+                type="button"
+                onClick={() => onOuvrir(bloc.id)}
+                aria-label={[
+                  plage, bloc.titre,
+                  bloc.items.length ? (cochable ? `${faits} sur ${bloc.items.length} faits` : `${bloc.items.length} éléments`) : '',
+                  enCours ? 'en cours' : '',
+                ].filter(Boolean).join(', ')}
+                aria-current={enCours ? 'time' : undefined}
+                className={`absolute overflow-hidden rounded-[5px] md:rounded-md px-1 md:px-1.5 py-0.5 text-left
+                  transition-shadow duration-200 hover:shadow-md hover:z-10
+                  ${enCours ? 'ring-2 ring-or z-[5]' : ''}`}
+                style={{
+                  top: `calc(var(--h) * ${(debut / 60) - heures.debut} + 1px)`,
+                  height: `max(1.25rem, calc(var(--h) * ${duree / 60} - 2px))`,
+                  left: `calc(${(col / colonnes) * 100}% + 1px)`,
+                  width: `calc(${100 / colonnes}% - 2px)`,
+                  // Liseré de couleur à gauche seulement (le reset des boutons
+                  // met border: none ; on fixe largeur + style ici).
+                  borderStyle: 'solid',
+                  borderWidth: '0 0 0 3px',
+                  borderLeftColor: couleur,
+                  background: `color-mix(in srgb, ${couleur} ${termine ? 10 : 20}%, var(--velin-clair))`,
+                }}
+              >
+                {/* Titre sur une ligne, coupé net (pas lettre par lettre dans
+                    les colonnes étroites du téléphone) ; emoji au-dessus sur mobile. */}
+                <span className={`block text-[10px] md:text-xs font-medium leading-tight whitespace-nowrap overflow-hidden ${termine ? 'text-encre-tertiaire' : 'text-encre'}`}>
+                  {bloc.emoji && <span className="block md:inline md:mr-0.5" aria-hidden="true">{bloc.emoji}</span>}
+                  {bloc.titre}
+                </span>
+                {duree >= 60 && (
+                  <span className="hidden md:block text-[11px] leading-tight tabular-nums whitespace-nowrap overflow-hidden text-encre-secondaire mt-0.5" aria-hidden="true">
+                    {h(debut)} – {fin >= MINUTES_JOUR ? '24h00' : h(fin)}
+                  </span>
+                )}
+                {bloc.items.length > 0 && cochable && duree >= 30 && (
+                  // Mobile (heure = 44 px) : le compteur ne tient que dans un bloc d'au moins 1 h
+                  <span className={`${duree >= 60 ? 'flex' : 'hidden md:flex'} items-center gap-0.5 text-[10px] md:text-[11px] leading-tight tabular-nums text-encre-secondaire mt-0.5`} aria-hidden="true">
+                    {termine ? <Check size={11} strokeWidth={3} className="text-or" /> : `${faits}/${bloc.items.length}`}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      {ligneMaintenant && (
+        <span
+          className="absolute left-0 right-0 z-[6] h-0.5 pointer-events-none"
+          style={{ top: `calc(var(--h) * ${(maintenant / 60) - heures.debut})`, background: 'var(--rouge)' }}
+          aria-hidden="true"
+        >
+          <span className="absolute -left-1 -top-[3px] w-2 h-2 rounded-full" style={{ background: 'var(--rouge)' }} />
+        </span>
+      )}
+    </section>
   )
 }
