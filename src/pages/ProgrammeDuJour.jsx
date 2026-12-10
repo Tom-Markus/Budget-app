@@ -1,8 +1,11 @@
 /**
  * src/pages/ProgrammeDuJour.jsx — Routine > Programme du jour
  * ----------------------------------------------------------------------------
- * Agenda de la semaine, façon Google Agenda : une colonne par jour (lundi →
- * dimanche), l'heure à la verticale, chaque bloc posé à sa place.
+ * Agenda façon Google Agenda : une colonne par jour, l'heure à la verticale,
+ * chaque bloc posé à sa place.
+ *   - PC : la semaine en cours (lundi → dimanche).
+ *   - Téléphone : 3 jours (hier, aujourd'hui, demain) ; flèches ou glisser
+ *     du doigt pour avancer / reculer d'un jour, « Aujourd'hui » pour revenir.
  * Chaque utilisateur construit sa « semaine type » (vide au départ) :
  *   bloc    = moment de la journée (🌅 Morning, 06:45 → 07:30), couleur, note ;
  *   élément = ce qu'on y fait (Douche froide — 10 min), à cocher.
@@ -12,8 +15,8 @@
  *   - Toucher un créneau vide : nouveau bloc à cette heure.
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
  *   - « Copier un jour » : reprendre le programme d'un jour sur un autre.
- *   - Les éléments se cochent pour aujourd'hui et les jours passés de la
- *     semaine (rattrapage), pas pour les jours à venir.
+ *   - Les éléments se cochent pour aujourd'hui et les jours passés
+ *     (rattrapage), pas pour les jours à venir.
  *
  * Données : Supabase (migration 011). Les modifications partent ~0,7 s après
  * la dernière action (une requête pour plusieurs changements rapides), et
@@ -21,20 +24,24 @@
  * ----------------------------------------------------------------------------
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Copy, Palmtree, Plus, CalendarDays } from 'lucide-react'
+import {
+  CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Palmtree, Plus,
+} from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
+import { useIsDesktop } from '../hooks/useIsDesktop'
 import { useToast } from '../hooks/useToast'
 import { useAujourdhui } from '../hooks/useAujourdhui'
 import PopupConfirmation from '../components/PopupConfirmation'
 import FormulaireBloc from '../components/routine/FormulaireBloc'
 import DetailBloc from '../components/routine/DetailBloc'
+import SelecteurVerre from '../components/verre/SelecteurVerre'
 import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, MINUTES_JOUR, TYPES_JOUR, blocEnCours, couleurBloc, dateDepuisISO, disposerPlages,
-  estTableManquante, heureDepuisMinutes, heuresAffichees, joursDeLaSemaine, minutesDepuisHeure,
-  nouvelId, plagesBlocs, typeJourDe,
+  LIMITES, MINUTES_JOUR, TYPES_JOUR, ajouterJours, blocEnCours, couleurBloc, dateDepuisISO,
+  disposerPlages, estTableManquante, heureDepuisMinutes, heuresAffichees, joursAutour,
+  joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs, typeJourDe,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
@@ -44,11 +51,26 @@ const CLE_VUE = 'tc:routine:vacances'
 const DELAI_SAUVEGARDE = 700
 const JOURS_SEMAINE = TYPES_JOUR.filter((t) => t.id !== 'vacances')
 const AUCUNE_COCHE = new Set()
+const VUES = [
+  { id: 'semaine', label: 'Semaine type', Icone: CalendarDays },
+  { id: 'vacances', label: 'Vacances', Icone: Palmtree },
+]
 
 const fmtDate = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtJourMois = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'long' })
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const labelType = (id) => TYPES_JOUR.find((t) => t.id === id)?.label ?? id
+const typeJour = (id) => TYPES_JOUR.find((t) => t.id === id)
+const labelType = (id) => typeJour(id)?.label ?? id
 const h = (minutes) => heureDepuisMinutes(minutes).replace(':', 'h')
+
+/** « 9 – 11 décembre », ou « 30 novembre – 2 décembre » à cheval sur deux mois. */
+function titrePeriode(debut, fin) {
+  const d = dateDepuisISO(debut)
+  const f = dateDepuisISO(fin)
+  return d.getMonth() === f.getMonth()
+    ? `${d.getDate()} – ${fmtJourMois.format(f)}`
+    : `${fmtJourMois.format(d)} – ${fmtJourMois.format(f)}`
+}
 
 function lireVue() {
   try { return localStorage.getItem(CLE_VUE) === '1' ? 'vacances' : 'semaine' } catch { return 'semaine' }
@@ -74,6 +96,7 @@ export default function ProgrammeDuJour() {
   const { user } = useAuth()
   const { showToast } = useToast()
   const aujourdhui = useAujourdhui()
+  const estPC = useIsDesktop()
 
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
@@ -85,14 +108,30 @@ export default function ProgrammeDuJour() {
   const [aSupprimer, setASupprimer] = useState(null) // { type, bloc }
   const [copie, setCopie] = useState(null) // { source, cible, confirmer }
   const [maintenant, setMaintenant] = useState(minutesMaintenant)
+  // Téléphone : décalage (en jours) du jour central par rapport à aujourd'hui.
+  // Relatif, pour qu'à minuit la vue « hier, aujourd'hui, demain » suive.
+  const [decalage, setDecalage] = useState(0)
 
   // Changements pas encore envoyés à Supabase (voir « Sauvegardes groupées »)
   const attente = useRef({ programme: {}, coches: {} })
   const minuteur = useRef(null)
 
   const semaine = useMemo(() => joursDeLaSemaine(aujourdhui), [aujourdhui])
-  const lundi = semaine[0]
-  const dimanche = semaine[6]
+  const centre = ajouterJours(aujourdhui, decalage)
+  const troisJours = vue === 'semaine' && !estPC
+
+  // Dates affichées : la semaine (PC), 3 jours autour du jour central
+  // (téléphone), ou juste aujourd'hui (programme de vacances).
+  const dates = useMemo(() => {
+    if (vue === 'vacances') return [aujourdhui]
+    return troisJours ? joursAutour(centre) : semaine
+  }, [vue, troisJours, centre, aujourdhui, semaine])
+
+  // Coches chargées : la semaine en cours (compteur du jour) + ce qui est
+  // affiché (sur téléphone, on peut sortir de la semaine). Dates ISO :
+  // l'ordre alphabétique est l'ordre chronologique.
+  const debutCoches = dates[0] < semaine[0] ? dates[0] : semaine[0]
+  const finCoches = dates[dates.length - 1] > semaine[6] ? dates[dates.length - 1] : semaine[6]
 
   useEffect(() => {
     const t = setInterval(() => setMaintenant(minutesMaintenant()), 30_000)
@@ -116,11 +155,11 @@ export default function ProgrammeDuJour() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { charger() }, [charger])
 
-  // Coches de la semaine (rechargées quand on change de semaine)
+  // Coches de la période (rechargées quand elle change)
   useEffect(() => {
     if (!user) return
     let actif = true
-    api.chargerCochesProgrammePeriode(user.id, lundi, dimanche)
+    api.chargerCochesProgrammePeriode(user.id, debutCoches, finCoches)
       .then((parJour) => {
         if (!actif) return
         // Garde ce qui attend encore d'être envoyé (coché pendant le chargement)
@@ -136,7 +175,7 @@ export default function ProgrammeDuJour() {
         }
       })
     return () => { actif = false }
-  }, [user, lundi, dimanche, showToast])
+  }, [user, debutCoches, finCoches, showToast])
 
   // ------------------------------------------------------------ Sauvegardes groupées
   const userRef = useRef(user)
@@ -203,13 +242,16 @@ export default function ProgrammeDuJour() {
   const colonnes = useMemo(() => (
     vue === 'vacances'
       ? [{ type: 'vacances', date: aujourdhui, court: 'Vacances', long: 'Vacances' }]
-      : JOURS_SEMAINE.map((t, i) => ({
-        type: t.id,
-        date: semaine[i],
-        court: t.court,
-        long: majuscule(fmtDate.format(dateDepuisISO(semaine[i]))),
-      }))
-  ), [vue, aujourdhui, semaine])
+      : dates.map((date) => {
+        const type = typeJourDe(date)
+        return {
+          type,
+          date,
+          court: typeJour(type).court,
+          long: majuscule(fmtDate.format(dateDepuisISO(date))),
+        }
+      })
+  ), [vue, aujourdhui, dates])
 
   const plagesParType = useMemo(() => {
     const r = {}
@@ -249,7 +291,8 @@ export default function ProgrammeDuJour() {
     setFormulaire({
       bloc: null,
       initial,
-      joursInitiaux: types ?? [typeDuJour],
+      // Par défaut : le jour du jour (ou, sur téléphone, le jour central affiché)
+      joursInitiaux: types ?? [troisJours ? typeJourDe(centre) : typeDuJour],
     })
   }
 
@@ -278,8 +321,8 @@ export default function ProgrammeDuJour() {
     showToast({ type: 'succes', message: `${labelType(source)} copié sur ${labelType(cible).toLowerCase()}` })
   }
 
-  const colonneDetail = detail && colonnes.find((c) => c.type === detail.type)
-  const dateDetail = colonneDetail?.date ?? null
+  const colonneDetail = detail && colonnes.find((c) => c.type === detail.type && c.date === detail.date)
+  const dateDetail = detail?.date ?? null
   const cochableDetail = !!dateDetail && dateDetail <= aujourdhui
 
   return (
@@ -298,24 +341,7 @@ export default function ProgrammeDuJour() {
     >
       {/* ── Barre d'outils ── */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex p-1 rounded-full bg-encre/[0.05]" role="group" aria-label="Programme affiché">
-          {[
-            { id: 'semaine', label: 'Semaine type', Icone: CalendarDays },
-            { id: 'vacances', label: 'Vacances', Icone: Palmtree },
-          ].map(({ id, label, Icone }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={vue === id}
-              onClick={() => choisirVue(id)}
-              className={`inline-flex items-center gap-1.5 h-11 px-4 rounded-full text-sm font-medium transition-colors duration-300 ease-noble
-                ${vue === id ? 'bg-velin-clair text-encre shadow-sm' : 'text-encre-secondaire hover:text-encre'}`}
-            >
-              <Icone size={15} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
+        <SelecteurVerre label="Programme affiché" options={VUES} valeur={vue} onChange={choisirVue} />
         <span className="flex-1" />
         {typesRemplis.length > 0 && (
           <button
@@ -399,8 +425,37 @@ export default function ProgrammeDuJour() {
         </p>
       )}
 
+      {/* ── Téléphone : navigation jour par jour ── */}
+      {troisJours && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="t-label text-encre-secondaire" aria-live="polite">
+            {decalage === 0
+              ? 'Hier · aujourd’hui · demain'
+              : titrePeriode(dates[0], dates[dates.length - 1])}
+          </p>
+          <div className="flex items-center gap-1">
+            {decalage !== 0 && (
+              <button
+                type="button"
+                onClick={() => setDecalage(0)}
+                className="h-11 px-3 rounded-full text-sm text-encre-secondaire hover:text-encre hover:bg-encre/[0.05]"
+              >
+                Aujourd&rsquo;hui
+              </button>
+            )}
+            <BoutonIcone label="Jour précédent" onClick={() => setDecalage((d) => d - 1)}>
+              <ChevronLeft size={18} />
+            </BoutonIcone>
+            <BoutonIcone label="Jour suivant" onClick={() => setDecalage((d) => d + 1)}>
+              <ChevronRight size={18} />
+            </BoutonIcone>
+          </div>
+        </div>
+      )}
+
       <Agenda
         colonnes={colonnes}
+        onGlisser={troisJours ? (sens) => setDecalage((d) => d + sens) : null}
         programme={programme}
         plagesParType={plagesParType}
         heures={heures}
@@ -483,6 +538,20 @@ export default function ProgrammeDuJour() {
   )
 }
 
+function BoutonIcone({ label, children, ...props }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="grid place-items-center w-11 h-11 rounded-full text-encre-secondaire hover:text-encre hover:bg-encre/[0.05]"
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}
+
 function Cadre({ children, sousTitre = null }) {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
@@ -506,8 +575,10 @@ function Cadre({ children, sousTitre = null }) {
  */
 function Agenda({
   colonnes, programme, plagesParType, heures, aujourdhui, maintenant, coches, onOuvrir, onCreneau,
+  onGlisser = null,
 }) {
   const nbHeures = heures.fin - heures.debut
+  const depart = useRef(null)
   const gabarit = { gridTemplateColumns: `2.25rem repeat(${colonnes.length}, minmax(0, 1fr))` }
   const sansHeure = colonnes.map((c) => (programme[c.type] ?? []).filter((b) => minutesDepuisHeure(b.heure) === null))
   const aSansHeure = sansHeure.some((l) => l.length > 0)
@@ -519,15 +590,34 @@ function Agenda({
     onCreneau(type, Math.max(0, Math.floor(minutes / 30) * 30))
   }
 
+  // Glisser du doigt (téléphone) : à gauche = jour suivant, à droite = jour
+  // précédent. Geste franchement horizontal seulement, pour ne pas gêner
+  // le défilement vertical ; un glissé ne déclenche pas de clic.
+  const glisser = onGlisser && {
+    onTouchStart: (e) => {
+      const t = e.touches[0]
+      depart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
+    },
+    onTouchEnd: (e) => {
+      const d = depart.current
+      depart.current = null
+      if (!d) return
+      const t = e.changedTouches[0]
+      const dx = t.clientX - d.x
+      const dy = t.clientY - d.y
+      if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) onGlisser(dx < 0 ? 1 : -1)
+    },
+  }
+
   return (
-    <section className="surface-velin p-1.5 md:p-3 [--h:44px] md:[--h:52px]" aria-label="Agenda">
+    <section className="surface-velin p-1.5 md:p-3 [--h:44px] md:[--h:52px]" aria-label="Agenda" {...glisser}>
       {/* En-têtes des jours */}
       <div className="grid" style={gabarit}>
         <span aria-hidden="true" />
         {colonnes.map((c) => {
           const estAujourdhui = c.date === aujourdhui && c.type !== 'vacances'
           return (
-            <div key={c.type} className="flex flex-col items-center gap-1 pb-2 min-w-0" aria-hidden="true">
+            <div key={c.date} className="flex flex-col items-center gap-1 pb-2 min-w-0" aria-hidden="true">
               <span className={`text-[10px] md:text-[11px] uppercase tracking-wider font-medium ${estAujourdhui ? 'text-encre font-semibold' : 'text-encre-tertiaire'}`}>
                 {c.court}
               </span>
@@ -549,7 +639,7 @@ function Agenda({
         <div className="grid border-t border-encre/[0.08] py-1" style={gabarit}>
           <span className="t-meta text-[10px] self-center text-right pr-1.5" aria-hidden="true">—</span>
           {colonnes.map((c, i) => (
-            <ul key={c.type} className="min-w-0 space-y-0.5 px-px" aria-label={`${c.long} — blocs sans heure`}>
+            <ul key={c.date} className="min-w-0 space-y-0.5 px-px" aria-label={`${c.long} — blocs sans heure`}>
               {sansHeure[i].map((b) => (
                 <li key={b.id}>
                   <button
@@ -584,7 +674,7 @@ function Agenda({
 
         {colonnes.map((c) => (
           <Colonne
-            key={c.type}
+            key={c.date}
             colonne={c}
             plages={plagesParType[c.type]}
             heures={heures}
@@ -655,14 +745,15 @@ function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOu
                   background: `color-mix(in srgb, ${couleur} ${termine ? 10 : 20}%, var(--velin-clair))`,
                 }}
               >
-                {/* Titre sur une ligne, coupé net (pas lettre par lettre dans
-                    les colonnes étroites du téléphone) ; emoji au-dessus sur mobile. */}
-                <span className={`block text-[10px] md:text-xs font-medium leading-tight whitespace-nowrap overflow-hidden ${termine ? 'text-encre-tertiaire' : 'text-encre'}`}>
-                  {bloc.emoji && <span className="block md:inline md:mr-0.5" aria-hidden="true">{bloc.emoji}</span>}
+                {/* Titre sur une ligne, coupé net si la colonne est trop étroite */}
+                <span className={`block text-[11px] md:text-xs font-medium leading-tight whitespace-nowrap overflow-hidden ${termine ? 'text-encre-tertiaire' : 'text-encre'}`}>
+                  {bloc.emoji && <span className="mr-0.5" aria-hidden="true">{bloc.emoji}</span>}
                   {bloc.titre}
                 </span>
+                {/* Horaire : dès 1 h sur PC ; sur téléphone (heure = 44 px), dès
+                    1 h 30 pour laisser la place au compteur. */}
                 {duree >= 60 && (
-                  <span className="hidden md:block text-[11px] leading-tight tabular-nums whitespace-nowrap overflow-hidden text-encre-secondaire mt-0.5" aria-hidden="true">
+                  <span className={`${duree >= 90 ? 'block' : 'hidden md:block'} text-[10px] md:text-[11px] leading-tight tabular-nums whitespace-nowrap overflow-hidden text-encre-secondaire mt-0.5`} aria-hidden="true">
                     {h(debut)} – {fin >= MINUTES_JOUR ? '24h00' : h(fin)}
                   </span>
                 )}

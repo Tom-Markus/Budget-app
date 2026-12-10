@@ -43,6 +43,14 @@ export function joursDeLaSemaine(iso) {
   return Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i))
 }
 
+/**
+ * Les dates autour de `iso` : `avant` jours avant, le jour, `apres` jours après.
+ * Programme du jour sur téléphone : joursAutour(jour) = hier, aujourd'hui, demain.
+ */
+export function joursAutour(iso, avant = 1, apres = 1) {
+  return Array.from({ length: avant + 1 + apres }, (_, i) => ajouterJours(iso, i - avant))
+}
+
 // ----------------------------------------------------------------------------
 // Types de journée
 // ----------------------------------------------------------------------------

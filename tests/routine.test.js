@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ajouterJours, joursDeLaSemaine, typeJourDe, serieEnCours,
+  ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, heuresAffichees,
   normaliserBlocs, estTableManquante, dateLocaleISO,
 } from '../src/lib/routine.js'
@@ -33,6 +33,14 @@ test('semaine : du lundi au dimanche', () => {
   // Un dimanche appartient à la semaine qui a commencé le lundi précédent
   assert.equal(joursDeLaSemaine('2026-12-13')[0], '2026-12-07')
   assert.equal(joursDeLaSemaine('2026-12-07')[0], '2026-12-07')
+})
+
+test('joursAutour : hier, aujourd’hui, demain (même à cheval sur deux semaines ou deux ans)', () => {
+  assert.deepEqual(joursAutour('2026-12-10'), ['2026-12-09', '2026-12-10', '2026-12-11'])
+  // Lundi : hier est le dimanche de la semaine précédente
+  assert.deepEqual(joursAutour('2026-12-07'), ['2026-12-06', '2026-12-07', '2026-12-08'])
+  assert.deepEqual(joursAutour('2027-01-01'), ['2026-12-31', '2027-01-01', '2027-01-02'])
+  assert.deepEqual(joursAutour('2026-03-29', 0, 2), ['2026-03-29', '2026-03-30', '2026-03-31'])
 })
 
 test('type de journée', () => {
