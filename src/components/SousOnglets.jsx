@@ -18,6 +18,8 @@
  *   - PC : capsule centrée, ajustée à son contenu.
  *   - « Réduire la transparence » (réglage système) ou navigateur sans flou :
  *     verre opaque (voir globals.css).
+ *   - Guide complet du verre liquide + règles anti-bug : docs/verre-liquide.md.
+ *     Pour un sélecteur hors navigation : components/verre/SelecteurVerre.jsx.
  *
  * Accessibilité (motif ARIA « tabs », activation manuelle) :
  *   - role="tablist" / role="tab", aria-selected, aria-controls ;
@@ -30,12 +32,9 @@
  */
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
 
 import { ID_PANNEAU_SOUS_ONGLET } from '../lib/navigation'
-
-// Ressort léger : la pastille « coule » d'un onglet à l'autre comme une goutte.
-const TRANSITION_PASTILLE = { type: 'spring', bounce: 0.22, duration: 0.5 }
+import PastilleVerre from './verre/PastilleVerre'
 
 export default function SousOnglets({ groupe, pageActive }) {
   const navigate = useNavigate()
@@ -116,14 +115,7 @@ export default function SousOnglets({ groupe, pageActive }) {
                   ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
                 `}
               >
-                {actif && (
-                  <motion.span
-                    layoutId="sous-onglet-pastille"
-                    transition={TRANSITION_PASTILLE}
-                    className="verre-liquide-pastille absolute inset-0 rounded-full"
-                    aria-hidden="true"
-                  />
-                )}
+                {actif && <PastilleVerre layoutId="sous-onglet-pastille" />}
                 <span className="relative">{page.label}</span>
               </Link>
             )

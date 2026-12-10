@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { useApp } from '../hooks/useApp'
 import { useAuth } from '../hooks/useAuth'
+import { useIsDesktop } from '../hooks/useIsDesktop'
 import GrandeEnveloppe from '../components/GrandeEnveloppe'
 import PetiteEnveloppe from '../components/PetiteEnveloppe'
 import BoutonNouvelleEnveloppe from '../components/BoutonNouvelleEnveloppe'
@@ -101,19 +102,6 @@ function ColonneDroppable({ id, children }) {
       {children}
     </div>
   )
-}
-
-function useIsDesktop() {
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
-  )
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)')
-    const handler = (e) => setIsDesktop(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-  return isDesktop
 }
 
 export default function Enveloppes() {

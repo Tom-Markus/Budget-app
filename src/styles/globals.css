@@ -148,14 +148,18 @@ a {
   mix-blend-mode: multiply;
 }
 
-/* Verre liquide : capsule de verre clair (sous-onglets).
-   Valeurs dans tokens.css (--verre-*), adaptées au thème sombre.
+/* Verre liquide : capsule de verre clair (sous-onglets, sélecteurs…).
+   GUIDE COMPLET + règles anti-bug : docs/verre-liquide.md (à lire avant
+   de toucher à ces classes ou aux jetons --verre-* de tokens.css).
    ::before = arête lumineuse (liseré dégradé, découpé au masque pour ne
    garder que le bord) ; ::after = brillance bombée du haut.
-   z-index: -1 : backdrop-filter crée un contexte d'empilement, donc ces
-   couches restent dans la capsule, au-dessus de son fond et sous le texte. */
+   isolation + z-index: -1 : ces couches restent dans l'élément, au-dessus
+   de son fond et sous son contenu.
+   position: relative par défaut (les couches sont en absolute) ; une
+   classe Tailwind (absolute, sticky, fixed) passe devant sans souci. */
 .verre-liquide,
 .verre-liquide-pastille {
+  position: relative;
   isolation: isolate;
 }
 
