@@ -118,17 +118,21 @@ export async function enregistrerProgramme(userId, typeJour, blocs) {
   if (error) throw echec('Enregistrement du programme impossible', error)
 }
 
-/** Items cochés à une date → Set d'id. */
-export async function chargerCochesProgramme(userId, jour) {
+/** Coches du programme entre deux dates incluses → Map jour → Set<idItem>. */
+export async function chargerCochesProgrammePeriode(userId, debut, fin) {
   const { data, error } = await supabase
     .from('routine_programme_coches')
-    .select('items')
+    .select('jour, items')
     .eq('user_id', userId)
-    .eq('jour', jour)
-    .maybeSingle()
+    .gte('jour', debut)
+    .lte('jour', fin)
   if (error) throw echec('Chargement des coches impossible', error)
-  const items = Array.isArray(data?.items) ? data.items.filter((x) => typeof x === 'string') : []
-  return new Set(items)
+  const parJour = new Map()
+  for (const ligne of data ?? []) {
+    const items = Array.isArray(ligne.items) ? ligne.items.filter((x) => typeof x === 'string') : []
+    parJour.set(ligne.jour, new Set(items))
+  }
+  return parJour
 }
 
 export async function enregistrerCochesProgramme(userId, jour, ids) {

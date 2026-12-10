@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ajouterJours, joursDeLaSemaine, typeJourDe, serieEnCours,
-  minutesDepuisHeure, etatBlocs, normaliserBlocs, estTableManquante, dateLocaleISO,
+  minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, heuresAffichees,
+  normaliserBlocs, estTableManquante, dateLocaleISO,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -60,24 +61,65 @@ test('heures : lecture et rejets', () => {
   assert.equal(minutesDepuisHeure(undefined), null)
 })
 
-test('bloc en cours / à venir, y compris après minuit', () => {
-  const blocs = [
-    { id: 'matin', heure: '06:45' },
-    { id: 'ecole', heure: '08:30' },
-    { id: 'soiree' }, // sans heure : ignoré
-    { id: 'evening', heure: '22:00' },
-    { id: 'dodo', heure: '00:30' }, // après minuit
-  ]
-  assert.deepEqual(etatBlocs(blocs, 14 * 60), { enCoursId: 'ecole', aVenirId: 'evening' })
-  assert.deepEqual(etatBlocs(blocs, 23 * 60), { enCoursId: 'evening', aVenirId: 'dodo' })
-  // 00:10 : toujours dans la soirée de la veille, le dodo arrive
-  assert.deepEqual(etatBlocs(blocs, 10), { enCoursId: 'evening', aVenirId: 'dodo' })
-  // 03:00 : nuit, prochain bloc = le matin
-  assert.deepEqual(etatBlocs(blocs, 3 * 60), { enCoursId: null, aVenirId: 'matin' })
-  // Pile à l'heure : le bloc commence
-  assert.deepEqual(etatBlocs(blocs, 6 * 60 + 45), { enCoursId: 'matin', aVenirId: 'ecole' })
-  assert.deepEqual(etatBlocs([{ id: 'x' }], 600), { enCoursId: null, aVenirId: null })
-  assert.deepEqual(etatBlocs([], 600), { enCoursId: null, aVenirId: null })
+test('heureDepuisMinutes : format et bornes', () => {
+  assert.equal(heureDepuisMinutes(405), '06:45')
+  assert.equal(heureDepuisMinutes(0), '00:00')
+  assert.equal(heureDepuisMinutes(24 * 60), '23:59') // jamais « 24:00 »
+  assert.equal(heureDepuisMinutes(-5), '00:00')
+})
+
+test('plages : fin saisie, bloc suivant, 1 h par défaut, passage de minuit', () => {
+  const plages = plagesBlocs([
+    { id: 'soir', heure: '18:00' }, // dans le désordre : trié
+    { id: 'matin', heure: '06:45', fin: '07:30' },
+    { id: 'sans-heure' }, // ignoré
+    { id: 'ecole', heure: '08:00' }, // → jusqu'au bloc suivant (18:00)
+    { id: 'dodo', heure: '23:00', fin: '07:00' }, // passe minuit → coupé à 24:00
+  ])
+  assert.deepEqual(plages.map((p) => [p.bloc.id, p.debut, p.fin]), [
+    ['matin', 405, 450],
+    ['ecole', 480, 1080],
+    ['soir', 1080, 1380],
+    ['dodo', 1380, 1440],
+  ])
+  // Dernier bloc sans fin : 1 h, sans dépasser minuit
+  assert.deepEqual(plagesBlocs([{ id: 'x', heure: '23:30' }]).map((p) => p.fin), [1440])
+  // Deux blocs à la même heure : le premier ne « finit » pas à 0 min
+  const memes = plagesBlocs([{ id: 'a', heure: '10:00' }, { id: 'b', heure: '10:00' }])
+  assert.deepEqual(memes.map((p) => p.fin), [660, 660])
+  assert.deepEqual(plagesBlocs([]), [])
+})
+
+test('disposition : les blocs qui se chevauchent passent côte à côte', () => {
+  const r = disposerPlages([
+    { id: 'a', debut: 480, fin: 600 },
+    { id: 'b', debut: 540, fin: 660 }, // chevauche a
+    { id: 'c', debut: 600, fin: 630 }, // a fini : reprend la colonne 0
+    { id: 'd', debut: 700, fin: 760 }, // seul
+  ])
+  assert.deepEqual(r.map((p) => [p.id, p.colonne, p.colonnes]), [
+    ['a', 0, 2], ['b', 1, 2], ['c', 0, 2], ['d', 0, 1],
+  ])
+  // Bloc qui commence pile à la fin du précédent : pas de chevauchement
+  assert.deepEqual(
+    disposerPlages([{ id: 'x', debut: 0, fin: 60 }, { id: 'y', debut: 60, fin: 90 }]).map((p) => p.colonnes),
+    [1, 1]
+  )
+  assert.deepEqual(disposerPlages([]), [])
+})
+
+test('bloc en cours et heures affichées', () => {
+  const plages = plagesBlocs([
+    { id: 'matin', heure: '06:45', fin: '07:30' },
+    { id: 'ecole', heure: '08:00', fin: '16:00' },
+  ])
+  assert.equal(blocEnCours(plages, 7 * 60), 'matin')
+  assert.equal(blocEnCours(plages, 7 * 60 + 30), null) // la fin est exclue
+  assert.equal(blocEnCours(plages, 8 * 60), 'ecole')
+  assert.equal(blocEnCours(plages, 20 * 60), null)
+  assert.deepEqual(heuresAffichees([]), { debut: 7, fin: 22 })
+  assert.deepEqual(heuresAffichees(plages), { debut: 6, fin: 22 })
+  assert.deepEqual(heuresAffichees(plagesBlocs([{ id: 'n', heure: '23:00', fin: '02:00' }])), { debut: 7, fin: 24 })
 })
 
 test('normaliserBlocs : nettoie les données douteuses', () => {
@@ -94,9 +136,11 @@ test('normaliserBlocs : nettoie les données douteuses', () => {
   assert.equal(r.length, 1)
   assert.equal(r[0].titre, 'Morning')
   assert.equal(r[0].heure, '') // heure invalide retirée
+  assert.equal(r[0].fin, '')
   assert.equal(r[0].couleur, 'or') // couleur inconnue → or
   assert.deepEqual(r[0].items, [{ id: 'i1', label: 'Douche', duree: '10 min' }])
   assert.equal(normaliserBlocs([{ titre: 'x'.repeat(500) }])[0].titre.length, 60)
+  assert.equal(normaliserBlocs([{ titre: 'a', heure: '08:00', fin: '09:15' }])[0].fin, '09:15')
 })
 
 test('table manquante détectée', () => {

@@ -6,7 +6,8 @@
  *     ferait changer de jour entre minuit et 1 h en Belgique) ;
  *   - types de journée (lundi … dimanche, vacances) ;
  *   - série de jours consécutifs d'une habitude ;
- *   - bloc du programme « en cours » / « à venir » selon l'heure ;
+ *   - agenda du programme : plages horaires, blocs qui se chevauchent,
+ *     bloc en cours ;
  *   - nettoyage des données venues de la base (jamais de confiance aveugle).
  * ----------------------------------------------------------------------------
  */
@@ -100,42 +101,89 @@ export function minutesDepuisHeure(heure) {
   return h * 60 + min
 }
 
-/**
- * Repère, dans une liste ORDONNÉE de blocs, celui en cours et le suivant.
- * Seuls les blocs avec une heure comptent. Une heure plus petite que la
- * précédente est lue comme « après minuit » (dodo à 00:30 après 23:45).
- *
- * @param {Array<{id: string, heure?: string}>} blocs
- * @param {number} maintenant minutes depuis minuit (ex. 14 h 05 → 845)
- * @returns {{ enCoursId: string|null, aVenirId: string|null }}
- */
-export function etatBlocs(blocs, maintenant) {
-  const dates = []
-  let precedent = -1
-  for (const b of blocs) {
-    let m = minutesDepuisHeure(b.heure)
-    if (m === null) continue
-    while (m < precedent) m += 24 * 60
-    precedent = m
-    dates.push({ id: b.id, m })
-  }
-  if (dates.length === 0) return { enCoursId: null, aVenirId: null }
+export const MINUTES_JOUR = 24 * 60
+const DUREE_PAR_DEFAUT = 60
 
-  // Avant le premier bloc du jour, « maintenant » peut être la fin de nuit
-  // d'un programme qui déborde après minuit : on teste aussi maintenant + 24 h.
-  const candidats = [maintenant, maintenant + 24 * 60]
-  for (const t of candidats) {
-    let enCours = null
-    let aVenir = null
-    for (const d of dates) {
-      if (d.m <= t) enCours = d
-      else { aVenir = d; break }
+/** Minutes depuis minuit → « HH:MM ». */
+export function heureDepuisMinutes(minutes) {
+  const m = Math.max(0, Math.min(MINUTES_JOUR - 1, Math.round(minutes)))
+  return `${p2(Math.floor(m / 60))}:${p2(m % 60)}`
+}
+
+/**
+ * Plage horaire de chaque bloc d'une journée, triée par heure de début.
+ * Fin : l'heure de fin saisie ; sinon le début du bloc suivant ; sinon 1 h.
+ * Une fin « avant » le début (23:00 → 07:00) passe minuit : coupée à minuit.
+ * Les blocs sans heure de début sont ignorés.
+ *
+ * @param {Array<{id: string, heure?: string, fin?: string}>} blocs
+ * @returns {Array<{bloc: object, debut: number, fin: number}>} en minutes
+ */
+export function plagesBlocs(blocs) {
+  const dates = blocs
+    .map((bloc) => ({ bloc, debut: minutesDepuisHeure(bloc.heure) }))
+    .filter((x) => x.debut !== null)
+    .sort((a, b) => a.debut - b.debut)
+  return dates.map((x, i) => {
+    let fin = minutesDepuisHeure(x.bloc.fin)
+    if (fin === null) {
+      const suivant = dates.slice(i + 1).find((y) => y.debut > x.debut)
+      fin = suivant ? suivant.debut : x.debut + DUREE_PAR_DEFAUT
+    } else if (fin <= x.debut) {
+      fin = MINUTES_JOUR
     }
-    if (enCours && (t === maintenant || aVenir)) {
-      return { enCoursId: enCours.id, aVenirId: aVenir?.id ?? null }
-    }
+    return { bloc: x.bloc, debut: x.debut, fin: Math.min(fin, MINUTES_JOUR) }
+  })
+}
+
+/**
+ * Place côte à côte les blocs qui se chevauchent (comme un agenda) :
+ * chaque plage reçoit sa colonne et le nombre de colonnes de son groupe.
+ *
+ * @param {Array<{debut: number, fin: number}>} plages  triées par début
+ * @returns {Array<{debut, fin, colonne: number, colonnes: number}>}
+ */
+export function disposerPlages(plages) {
+  const resultat = []
+  let groupe = []
+  let finGroupe = -1
+  const fermer = () => {
+    const colonnes = Math.max(...groupe.map((g) => g.colonne)) + 1
+    for (const g of groupe) resultat.push({ ...g, colonnes })
+    groupe = []
+    finGroupe = -1
   }
-  return { enCoursId: null, aVenirId: dates[0].id }
+  for (const p of plages) {
+    if (groupe.length && p.debut >= finGroupe) fermer()
+    const prises = new Set(groupe.filter((g) => g.fin > p.debut).map((g) => g.colonne))
+    let colonne = 0
+    while (prises.has(colonne)) colonne++
+    groupe.push({ ...p, colonne })
+    finGroupe = Math.max(finGroupe, p.fin)
+  }
+  if (groupe.length) fermer()
+  return resultat
+}
+
+/** Id du bloc en cours à `maintenant` (minutes), ou null. */
+export function blocEnCours(plages, maintenant) {
+  let id = null
+  for (const p of plages) if (p.debut <= maintenant && maintenant < p.fin) id = p.bloc.id
+  return id
+}
+
+/**
+ * Heures affichées par l'agenda : au moins 7 h → 22 h, élargies pour
+ * montrer tous les blocs. @returns {{ debut: number, fin: number }} en heures
+ */
+export function heuresAffichees(plages) {
+  let debut = 7
+  let fin = 22
+  for (const p of plages) {
+    debut = Math.min(debut, Math.floor(p.debut / 60))
+    fin = Math.max(fin, Math.ceil(p.fin / 60))
+  }
+  return { debut: Math.max(0, debut), fin: Math.min(24, fin) }
 }
 
 // ----------------------------------------------------------------------------
@@ -191,6 +239,7 @@ export function normaliserBlocs(brut) {
       titre,
       emoji: texte(b.emoji, LIMITES.emoji),
       heure: minutesDepuisHeure(b.heure) === null ? '' : b.heure,
+      fin: minutesDepuisHeure(b.fin) === null ? '' : b.fin,
       note: texte(b.note, LIMITES.note),
       couleur: COULEURS_BLOC.some((c) => c.id === b.couleur) ? b.couleur : 'or',
       items: items
