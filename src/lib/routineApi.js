@@ -64,6 +64,16 @@ export async function creerHabitude(userId, nom, position) {
   return data
 }
 
+/** Ajoute plusieurs habitudes d'un coup (une seule requête), dans l'ordre donné. */
+export async function creerHabitudes(userId, noms, positionDepart) {
+  const { data, error } = await supabase
+    .from('routine_habitudes')
+    .insert(noms.map((nom, i) => ({ user_id: userId, nom, position: positionDepart + i })))
+    .select('id, nom, position')
+  if (error) throw echec('Ajout impossible', error)
+  return [...(data ?? [])].sort((a, b) => a.position - b.position)
+}
+
 export async function renommerHabitude(id, nom) {
   const { error } = await supabase.from('routine_habitudes').update({ nom }).eq('id', id)
   if (error) throw echec('Renommage impossible', error)

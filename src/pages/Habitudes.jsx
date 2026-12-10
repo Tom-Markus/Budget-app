@@ -12,6 +12,8 @@
  *     la semaine (lundi → dimanche) du jour choisi.
  *   - Un emoji au début du nom (« 🚿 Douche froide ») s'affiche en grand.
  *   - Mode « Modifier » : renommer, réordonner, supprimer ; ajout en bas.
+ *   - Coller une liste (une habitude par ligne) dans le champ d'ajout :
+ *     tout est ajouté d'un coup, sans doublons (voir nomsDepuisListe).
  *
  * Données : Supabase (migration 011), synchronisées entre appareils.
  * Une coche s'affiche tout de suite et est annulée si l'envoi échoue.
@@ -30,7 +32,8 @@ import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, ajouterJours, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, serieEnCours,
+  LIMITES, ajouterJours, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, nomsDepuisListe,
+  serieEnCours,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
@@ -142,6 +145,35 @@ export default function Habitudes() {
     }
   }
 
+  /** Liste collée : toutes les habitudes nouvelles en une requête. */
+  async function ajouterPlusieurs(texte) {
+    if (occupe) return
+    const noms = nomsDepuisListe(texte, habitudes.map((h) => h.nom))
+    const lignes = nomsDepuisListe(texte).length
+    const dejaLa = lignes - noms.length
+    if (noms.length === 0) {
+      showToast({ type: 'info', message: 'Ces habitudes sont déjà dans ta liste.', duration: 3000 })
+      return
+    }
+    setOccupe(true)
+    try {
+      const creees = await api.creerHabitudes(user.id, noms, habitudes.length)
+      setHabitudes((h) => [...h, ...creees])
+      setNouveauNom('')
+      setEdition(false)
+      showToast({
+        type: 'succes',
+        message: `${creees.length} habitude${creees.length > 1 ? 's' : ''} ajoutée${creees.length > 1 ? 's' : ''}`
+          + (dejaLa > 0 ? ` (${dejaLa} déjà présente${dejaLa > 1 ? 's' : ''})` : ''),
+        duration: 3000,
+      })
+    } catch (err) {
+      showToast({ type: 'erreur', message: err.message, duration: 3500 })
+    } finally {
+      setOccupe(false)
+    }
+  }
+
   async function renommer(habitude, nom) {
     const propre = nom.trim().slice(0, LIMITES.nomHabitude)
     if (!propre || propre === habitude.nom) return
@@ -220,7 +252,7 @@ export default function Habitudes() {
             3 à 5 habitudes tenues valent mieux que 20 abandonnées.
           </p>
           <FormulaireAjout
-            valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} occupe={occupe}
+            valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} onColler={ajouterPlusieurs} occupe={occupe}
             className="mt-6 max-w-md mx-auto"
           />
         </section>
@@ -239,7 +271,7 @@ export default function Habitudes() {
               />
             ))}
           </ul>
-          <FormulaireAjout valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} occupe={occupe} />
+          <FormulaireAjout valeur={nouveauNom} onChange={setNouveauNom} onSubmit={ajouter} onColler={ajouterPlusieurs} occupe={occupe} />
         </>
       ) : (
         <section aria-labelledby="titre-jour" className="space-y-3">
@@ -356,27 +388,46 @@ function BoutonIcone({ label, children, ...props }) {
   )
 }
 
-function FormulaireAjout({ valeur, onChange, onSubmit, occupe, className = '' }) {
+/**
+ * Champ d'ajout. Coller un texte de plusieurs lignes ajoute toutes les
+ * habitudes d'un coup (onColler) au lieu de tout mettre sur une ligne.
+ */
+function FormulaireAjout({ valeur, onChange, onSubmit, onColler, occupe, className = '' }) {
+  function surCollage(e) {
+    const texte = e.clipboardData?.getData('text') ?? ''
+    if (nomsDepuisListe(texte).length < 2) return // une seule habitude : collage normal
+    e.preventDefault()
+    onColler(texte)
+  }
+
   return (
-    <form onSubmit={onSubmit} className={`flex gap-2 ${className}`}>
-      <label className="sr-only" htmlFor="nouvelle-habitude">Nouvelle habitude</label>
-      <input
-        id="nouvelle-habitude"
-        type="text"
-        value={valeur}
-        onChange={(e) => onChange(e.target.value)}
-        maxLength={LIMITES.nomHabitude}
-        placeholder="Nouvelle habitude"
-        className="flex-1 min-w-0 h-11 px-4 rounded-full bg-velin-clair border border-solid border-encre/[0.12] text-encre placeholder:text-encre-tertiaire focus:border-or/50"
-      />
-      <button
-        type="submit"
-        disabled={!valeur.trim() || occupe}
-        className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair disabled:opacity-40 disabled:cursor-not-allowed"
-      >
-        <Plus size={16} aria-hidden="true" />
-        Ajouter
-      </button>
+    <form onSubmit={onSubmit} className={className}>
+      <div className="flex gap-2">
+        <label className="sr-only" htmlFor="nouvelle-habitude">Nouvelle habitude</label>
+        <input
+          id="nouvelle-habitude"
+          type="text"
+          value={valeur}
+          onPaste={surCollage}
+          aria-describedby="astuce-coller"
+          onChange={(e) => onChange(e.target.value)}
+          maxLength={LIMITES.nomHabitude}
+          placeholder="Nouvelle habitude"
+          className="flex-1 min-w-0 h-11 px-4 rounded-full bg-velin-clair border border-solid border-encre/[0.12] text-encre placeholder:text-encre-tertiaire focus:border-or/50"
+        />
+        <button
+          type="submit"
+          disabled={!valeur.trim() || occupe}
+          className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <Plus size={16} aria-hidden="true" />
+          Ajouter
+        </button>
+      </div>
+      <p id="astuce-coller" className="t-meta mt-2">
+        Astuce : colle une liste (une habitude par ligne) pour tout ajouter d&rsquo;un coup.
+        Un emoji au début du nom s&rsquo;affiche en grand sur la tuile.
+      </p>
     </form>
   )
 }

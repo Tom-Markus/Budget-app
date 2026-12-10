@@ -246,6 +246,29 @@ export const LIMITES = {
   itemsParBloc: 30,
 }
 
+/**
+ * Liste collée (une habitude par ligne) → noms propres à créer.
+ * Retire puces et cases (« - », « • », « 1. », « [ ] », « ☐ »…), les lignes
+ * vides et les doublons (y compris ceux déjà présents dans `existants`,
+ * sans tenir compte des majuscules).
+ */
+export function nomsDepuisListe(texte, existants = []) {
+  const vus = new Set(existants.map((n) => n.trim().toLowerCase()))
+  const noms = []
+  for (const brut of String(texte ?? '').split(/\r?\n/)) {
+    const nom = brut
+      .replace(/^\s*(?:[-*•–—·▪●○◦]|\d+[.)]|\[[ xX]?\]|[☐☑✅✔])\s*/u, '')
+      .trim()
+      .slice(0, LIMITES.nomHabitude)
+      .trim()
+    const cle = nom.toLowerCase()
+    if (!nom || vus.has(cle)) continue
+    vus.add(cle)
+    noms.push(nom)
+  }
+  return noms
+}
+
 export function nouvelId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`

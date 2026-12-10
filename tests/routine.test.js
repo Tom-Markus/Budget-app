@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, HEURES_JOURNEE,
-  normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES,
+  normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES, nomsDepuisListe,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -175,6 +175,17 @@ test('normaliserBlocs : garde le mode valide, et les blocs des deux modes', () =
   assert.equal('mode' in r[3], false)
   const plein = Array.from({ length: LIMITES.blocs * 2 }, (_, i) => ({ titre: `b${i}`, mode: i % 2 ? 'maman' : 'papa' }))
   assert.equal(normaliserBlocs(plein).length, LIMITES.blocs * 2)
+})
+
+test('nomsDepuisListe : liste collée → habitudes', () => {
+  const texte = '- 🚿 Douche froide \n\n• Lire\r\n1. Sport\n[ ] Méditation\n☐ Fruits\n  lire  \nDOUCHE froide\n🚿 Douche froide'
+  assert.deepEqual(nomsDepuisListe(texte), ['🚿 Douche froide', 'Lire', 'Sport', 'Méditation', 'Fruits', 'DOUCHE froide'])
+  assert.deepEqual(nomsDepuisListe('Lire\nSport', ['lire']), ['Sport'])
+  assert.deepEqual(nomsDepuisListe(''), [])
+  assert.deepEqual(nomsDepuisListe(null), [])
+  assert.equal(nomsDepuisListe('x'.repeat(200))[0].length, LIMITES.nomHabitude)
+  // Un emoji en début de nom n'est pas pris pour une puce
+  assert.deepEqual(nomsDepuisListe('✍️ Écriture\n10 000 pas'), ['✍️ Écriture', '10 000 pas'])
 })
 
 test('table manquante détectée', () => {
