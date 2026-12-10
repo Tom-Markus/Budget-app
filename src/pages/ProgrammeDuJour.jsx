@@ -42,6 +42,7 @@ import DetailBloc from '../components/routine/DetailBloc'
 import ImportProgramme from '../components/routine/ImportProgramme'
 import Agenda from '../components/routine/Agenda'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
+import BoutonVerre from '../components/verre/BoutonVerre'
 import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
@@ -387,18 +388,16 @@ export default function ProgrammeDuJour() {
           )}
         </div>
         <span className="flex-1" />
-        <button
-          type="button"
+        <BoutonVerre
           onClick={() => setImportOuvert(true)}
           aria-label="Importer un programme"
-          className="inline-flex items-center gap-1.5 h-11 px-3 md:px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
+          className="px-3 md:px-4"
         >
           <ClipboardPaste size={15} aria-hidden="true" />
           Importer
-        </button>
+        </BoutonVerre>
         {programmesRemplis.length > 0 && (
-          <button
-            type="button"
+          <BoutonVerre
             onClick={() => setCopie({
               // Par défaut : un jour rempli de ce qui est affiché, sinon le premier rempli
               source: (programmesRemplis.find((p) => (vue === 'vacances' ? !p.mode : p.mode === mode))
@@ -408,13 +407,13 @@ export default function ProgrammeDuJour() {
             })}
             aria-expanded={!!copie}
             aria-label="Copier un jour"
-            className="inline-flex items-center gap-1.5 h-11 px-3 md:px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
+            className="px-3 md:px-4"
           >
             <Copy size={15} aria-hidden="true" />
             {/* Téléphone : libellés courts, pour que les trois boutons tiennent sur une ligne */}
             <span className="md:hidden">Copier</span>
             <span className="hidden md:inline">Copier un jour</span>
-          </button>
+          </BoutonVerre>
         )}
         <button
           type="button"

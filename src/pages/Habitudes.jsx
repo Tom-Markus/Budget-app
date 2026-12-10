@@ -240,14 +240,17 @@ export default function Habitudes() {
   return (
     <Cadre
       action={!vide && (
+        // Un seul bouton (le focus clavier reste dessus en basculant) :
+        // verre liquide pour « Modifier », plein pour « Terminé », l'action
+        // à faire en mode édition.
         <button
           type="button"
           onClick={() => setEdition((v) => !v)}
           aria-pressed={edition}
-          className={`inline-flex items-center gap-2 h-11 px-4 rounded-full text-sm font-medium border border-solid transition-colors duration-300 ease-noble
+          className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full text-sm font-medium transition-[color,transform] duration-300 ease-noble focus-visible:outline-offset-[-2px]
             ${edition
-              ? 'bg-nuit text-velin-clair border-nuit'
-              : 'border-encre/[0.12] text-encre-secondaire hover:text-encre hover:border-or/50'}`}
+              ? 'bg-nuit text-velin-clair'
+              : 'verre-liquide verre-bouton text-encre-secondaire hover:text-encre'}`}
         >
           {edition ? <Check size={16} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
           {edition ? 'Terminé' : 'Modifier'}

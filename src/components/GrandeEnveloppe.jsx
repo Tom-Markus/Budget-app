@@ -9,7 +9,8 @@
  *   - Sous la flèche : montant du dernier mouvement
  *   - 2 boutons d'action : + (recevoir), ↩ (annuler)
  *   - Pas de mode édition (titre fixe)
- *   - Sous l'enveloppe : ligne "À répartir" avec son propre compteur secondaire
+ *   - Sous l'enveloppe : capsule de verre liquide « À répartir » (compteur
+ *     secondaire + barre du taux d'allocation)
  *
  * Props :
  *   patrimoine          — number, total actuel
@@ -189,21 +190,16 @@ export default function GrandeEnveloppe({
           : 0
         return (
           <div className="mt-3 px-4 md:px-6">
-            {/* Wrapper inline-flex : la barre s'aligne sur la largeur du pill */}
-            <div className="inline-flex flex-col gap-1.5">
-              {/* Pill À répartir */}
-              <div
-                className={`
-                  inline-flex items-center gap-3 px-4 py-2 rounded-full
-                  border transition-colors duration-500
-                  ${aRepartir > 0
-                    ? 'bg-or/10 border-or/25'
-                    : 'bg-velin-fonce border-encre/[0.07]'}
-                `}
-              >
-                <span className="t-label-noble">À répartir</span>
+            {/* Capsule de verre liquide posée sur le fond doré : le montant
+                et la barre restent lisibles en clair comme en sombre. La
+                barre prend la largeur de la ligne du haut. */}
+            <div className="verre-liquide inline-flex flex-col gap-2 px-4 py-2.5 rounded-[1.375rem]">
+              <div className="flex items-center gap-3">
+                {/* Sombre : le verre est un voile léger, l'encre secondaire y
+                    devient trop pâle → encre pleine */}
+                <span className="t-label-noble [[data-theme=dark]_&]:text-encre">À répartir</span>
                 <span
-                  className={`w-1 h-1 rounded-full shrink-0 ${aRepartir > 0 ? 'bg-or' : 'bg-encre-tertiaire/40'}`}
+                  className={`w-1 h-1 rounded-full shrink-0 transition-colors duration-500 ${aRepartir > 0 ? 'bg-or' : 'bg-encre-tertiaire/40'}`}
                   aria-hidden="true"
                 />
                 <OdometerCounter
@@ -213,9 +209,8 @@ export default function GrandeEnveloppe({
                 />
               </div>
 
-              {/* Barre de progression — même largeur que le pill */}
               {patrimoine > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 pb-0.5">
                   <div
                     className="flex-1 h-1.5 rounded-full overflow-hidden"
                     style={{ background: 'var(--fond-leger)' }}
@@ -233,10 +228,7 @@ export default function GrandeEnveloppe({
                       }}
                     />
                   </div>
-                  <span
-                    className="text-[0.7rem] tabular-nums font-medium shrink-0 font-sans"
-                    style={{ color: 'var(--encre-tertiaire)' }}
-                  >
+                  <span className="text-[0.7rem] tabular-nums font-medium shrink-0 font-sans text-encre-secondaire">
                     {Math.round(pctAlloue)}%
                   </span>
                 </div>

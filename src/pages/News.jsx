@@ -19,6 +19,7 @@ import { WidgetBceFed }    from '../components/news/WidgetBceFed'
 import { WidgetPortfolio } from '../components/news/WidgetPortfolio'
 import { WidgetMarche, SepGroupe } from '../components/news/BarreMarches'
 import { ColonneNews, SectionFavoris } from '../components/news/ColonneNews'
+import BoutonVerre from '../components/verre/BoutonVerre'
 
 // Error boundary : contient les crashes de GrapheModal pour ne pas tuer la page
 class ModalBoundary extends Component {
@@ -250,18 +251,15 @@ export default function News() {
             {heureRefresh ? `Actualisé à ${heureRefresh} · Cache 15 min` : 'Chargement…'}
           </p>
         </div>
-        <button
-          type="button"
+        <BoutonVerre
           onClick={handleRefresh}
           disabled={refreshing}
           aria-label="Actualiser les données"
-          className="group flex items-center gap-2 px-3.5 py-2 rounded-md border border-or/25
-            text-encre-secondaire text-[13px] font-sans hover:bg-velin-fonce hover:border-or/45 hover:text-encre
-            transition-all duration-200 disabled:opacity-35 disabled:cursor-not-allowed"
+          className="group shrink-0 gap-2"
         >
-          <RefreshCw size={12} strokeWidth={1.75} className={refreshing ? 'animate-spin' : 'group-hover:text-or/80 transition-colors duration-200'} aria-hidden="true" />
+          <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'animate-spin' : 'group-hover:text-or transition-colors duration-200'} aria-hidden="true" />
           Actualiser
-        </button>
+        </BoutonVerre>
       </div>
 
       {/* ── Barre marchés ── */}

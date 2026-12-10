@@ -1,7 +1,11 @@
 # Verre liquide — guide et règles anti-bug
 
 Le « verre liquide » est la capsule translucide des sous-onglets (Money, Routine…)
-et du sélecteur *Semaine type · Vacances* (Routine > Programme du jour).
+et des sélecteurs (*Semaine type · Vacances*, *Papa · Maman*, *Semaine · Mois*
+du graphique des habitudes, jours de la semaine de Sport). On le retrouve aussi
+sur les boutons secondaires posés sur le fond doré (Importer, Copier un jour,
+Modifier, Actualiser), la capsule *À répartir* (Money > Enveloppes) et les
+notifications (verre « dense »).
 Ce guide explique comment le réutiliser ailleurs **sans réintroduire les bugs
 déjà corrigés**. À lire avant de toucher aux classes `.verre-liquide*`, aux
 jetons `--verre-*` ou au fond `MetaballFond`.
@@ -17,6 +21,8 @@ jetons `--verre-*` ou au fond `MetaballFond`.
 | `.verre-liquide-pastille` | `src/styles/globals.css` | La pastille plus dense qui marque l'option active |
 | `<PastilleVerre layoutId>` | `src/components/verre/PastilleVerre.jsx` | La pastille animée (glisse d'une option à l'autre, ressort Framer Motion) |
 | `<SelecteurVerre>` | `src/components/verre/SelecteurVerre.jsx` | Sélecteur prêt à l'emploi (boutons à bascule) |
+| `<BoutonVerre>` + `.verre-bouton` | `src/components/verre/BoutonVerre.jsx`, `globals.css` | Bouton secondaire en verre (44 px, focus, enfoncement au toucher) |
+| `.verre-dense` + jetons `--verre-fond-dense`, `--verre-flou-dense` | `globals.css`, `tokens.css` | Verre plus couvrant pour ce qui flotte au-dessus du **contenu** (notifications) |
 | `SousOnglets.jsx` | `src/components/` | Le même verre pour une **navigation** (liens, `role="tab"`) |
 | `MetaballFond.jsx` | `src/components/` | Le fond doré animé que le verre floute (voir règle 2) |
 
@@ -62,6 +68,41 @@ naviguer : ses boutons n'annoncent pas un changement de page.
 - Texte : `text-encre` (principal) / `text-encre-secondaire` (secondaire).
   Pas de couleur en dur.
 
+### Un bouton secondaire
+
+```jsx
+import BoutonVerre from '../components/verre/BoutonVerre'
+
+<BoutonVerre onClick={ouvrir} aria-label="Importer un programme">
+  <ClipboardPaste size={15} aria-hidden="true" />
+  Importer
+</BoutonVerre>
+```
+
+- Pour les actions **secondaires** posées sur le fond doré. L'action
+  principale d'un écran reste un bouton plein (bordeaux) : le verre doit
+  s'effacer derrière elle.
+- Un bouton qui change d'aspect selon un état (ex. *Modifier* / *Terminé*
+  des Habitudes) reste **un seul** `<button>` dont on change les classes
+  (`verre-liquide verre-bouton` ↔ fond plein) : remplacer l'élément ferait
+  perdre le focus clavier.
+
+### Quelque chose qui flotte au-dessus du contenu (notification…)
+
+Ajouter `verre-dense` à `verre-liquide`. Le verre normal est réglé pour
+le fond doré : au-dessus d'une carte, on lirait le texte de dessous à
+travers. Le verre dense garde l'arête et la brillance, avec un fond plus
+couvrant et un flou plus fort (toujours **flou seul**, règle 1).
+
+### Quand NE PAS mettre de verre
+
+- Sur une carte opaque, sans rien derrière à flouter : le verre n'y est
+  qu'une pastille blanchâtre (exception : les sélecteurs, pour qu'un même
+  contrôle ait partout le même aspect).
+- Les cartes et tuiles pleines de chiffres, les formulaires des pop-ups,
+  les actions principales, les barres de navigation bleu nuit (identité de
+  l'app ; l'or actif se lirait mal sur du verre clair).
+
 ### Une pastille dans un composant maison
 
 ```jsx
@@ -102,7 +143,8 @@ naviguer : ses boutons n'annoncent pas un changement de page.
    de Money à Routine, la pastille arrivait en se déformant depuis l'onglet
    actif de Money. Changer la `key` du composant ne suffit pas.
    - `SelecteurVerre` génère son `layoutId` avec `useId()` ;
-   - `SousOnglets` utilise `sous-onglet-pastille-<id de la catégorie>`.
+   - `SousOnglets` utilise `sous-onglet-pastille-<id de la catégorie>` ;
+   - le sélecteur de jours de Sport utilise `sport-jour-pastille`.
 
 6. **Pas de verre dans du verre**, et méfiance avec un parent en `filter`,
    `mask`, `clip-path`, `mix-blend-mode` ou `opacity < 1`. D'après la norme

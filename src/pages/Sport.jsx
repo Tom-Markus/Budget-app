@@ -5,6 +5,7 @@ import { Pencil, Check, X, Plus, ChevronLeft, ChevronRight, Calendar, Camera, Ro
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
+import PastilleVerre from '../components/verre/PastilleVerre'
 
 function getTodayIndex() {
   const map = { 0: 6, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }
@@ -12,13 +13,13 @@ function getTodayIndex() {
 }
 
 const JOURS = [
-  { id: 'lundi',    court: 'Lun', label: 'Repos',  session: null,   bg: 'color-mix(in srgb, var(--encre) 7%, transparent)',    border: 'color-mix(in srgb, var(--encre) 20%, transparent)',   text: 'var(--encre)' },
-  { id: 'mardi',    court: 'Mar', label: 'Home',   session: 'home', bg: 'color-mix(in srgb, var(--nuit-clair) 10%, transparent)',    border: 'color-mix(in srgb, var(--nuit-clair) 35%, transparent)',   text: 'var(--nuit-clair)' },
-  { id: 'mercredi', court: 'Mer', label: 'Push',   session: 'push', bg: 'rgba(184,149,74,0.12)',  border: 'rgba(184,149,74,0.45)', text: 'var(--or)' },
-  { id: 'jeudi',    court: 'Jeu', label: 'Home',   session: 'home', bg: 'color-mix(in srgb, var(--nuit-clair) 10%, transparent)',    border: 'color-mix(in srgb, var(--nuit-clair) 35%, transparent)',   text: 'var(--nuit-clair)' },
-  { id: 'vendredi', court: 'Ven', label: 'Legs',   session: 'legs', bg: 'rgba(14,163,113,0.10)',  border: 'rgba(14,163,113,0.45)', text: 'var(--vert)' },
-  { id: 'samedi',   court: 'Sam', label: 'Marche', session: null,   bg: 'color-mix(in srgb, var(--encre) 5%, transparent)',    border: 'color-mix(in srgb, var(--encre) 15%, transparent)',   text: 'var(--encre-secondaire)' },
-  { id: 'dimanche', court: 'Dim', label: 'Pull',   session: 'pull', bg: 'rgba(122,38,50,0.10)',   border: 'rgba(122,38,50,0.40)',  text: 'var(--bordeaux-clair)' },
+  { id: 'lundi',    court: 'Lun', label: 'Repos',  session: null,   bg: 'color-mix(in srgb, var(--encre) 7%, transparent)',    border: 'color-mix(in srgb, var(--encre) 20%, transparent)' },
+  { id: 'mardi',    court: 'Mar', label: 'Home',   session: 'home', bg: 'color-mix(in srgb, var(--nuit-clair) 10%, transparent)',    border: 'color-mix(in srgb, var(--nuit-clair) 35%, transparent)' },
+  { id: 'mercredi', court: 'Mer', label: 'Push',   session: 'push', bg: 'rgba(184,149,74,0.12)',  border: 'rgba(184,149,74,0.45)' },
+  { id: 'jeudi',    court: 'Jeu', label: 'Home',   session: 'home', bg: 'color-mix(in srgb, var(--nuit-clair) 10%, transparent)',    border: 'color-mix(in srgb, var(--nuit-clair) 35%, transparent)' },
+  { id: 'vendredi', court: 'Ven', label: 'Legs',   session: 'legs', bg: 'rgba(14,163,113,0.10)',  border: 'rgba(14,163,113,0.45)' },
+  { id: 'samedi',   court: 'Sam', label: 'Marche', session: null,   bg: 'color-mix(in srgb, var(--encre) 5%, transparent)',    border: 'color-mix(in srgb, var(--encre) 15%, transparent)' },
+  { id: 'dimanche', court: 'Dim', label: 'Pull',   session: 'pull', bg: 'rgba(122,38,50,0.10)',   border: 'rgba(122,38,50,0.40)' },
 ]
 
 const SESSIONS = {
@@ -1562,59 +1563,65 @@ export default function Sport() {
         )}
       </AnimatePresence>
 
-      {/* Sélecteur semaine */}
-      <section className="surface-velin liserer-signature px-4 pt-4 pb-4 md:px-5 md:pt-5 md:pb-5">
-        <div className="flex items-center gap-1.5 mb-3">
-          <Calendar size={11} style={{ color: 'var(--encre-tertiaire)' }} strokeWidth={2.5} />
-          <p className="t-label">Cette semaine</p>
-        </div>
-        <div className="flex rounded-2xl p-1" style={{ background: 'color-mix(in srgb, var(--encre) 7%, transparent)', gap: '2px' }}>
-          {JOURS.map((jour) => {
-            const isActive = jour.id === jourActifId
-            const isToday = jour.id === JOURS[getTodayIndex()].id
-            return (
-              <button
-                key={jour.id}
-                onClick={() => setJourActifId(jour.id)}
-                className="relative flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl group"
-                style={{ isolation: 'isolate', gap: '2px' }}
+      {/* Sélecteur semaine : capsule de verre liquide posée sur le fond doré
+          (même famille que les sous-onglets de Money et Routine). La
+          pastille de verre glisse sous le jour choisi ; layoutId propre à
+          cette barre (règle 5 de docs/verre-liquide.md). Texte en encre :
+          la couleur de la séance se lit déjà dans le titre juste en dessous
+          (et l'or ou le bleu sur la pastille claire se liraient mal). */}
+      <div
+        role="group"
+        aria-label="Jour de la semaine"
+        className="verre-liquide flex gap-0.5 p-[3px] rounded-full"
+      >
+        {JOURS.map((jour) => {
+          const isActive = jour.id === jourActifId
+          const isToday = jour.id === JOURS[getTodayIndex()].id
+          return (
+            <button
+              key={jour.id}
+              type="button"
+              onClick={() => setJourActifId(jour.id)}
+              aria-pressed={isActive}
+              aria-label={`${jour.id[0].toUpperCase()}${jour.id.slice(1)} : ${jour.label}${isToday ? ", aujourd’hui" : ''}`}
+              className="relative flex-1 min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-full group focus-visible:outline-offset-[-2px]"
+            >
+              {isActive && <PastilleVerre layoutId="sport-jour-pastille" />}
+              {/* Teinte de la séance au survol (jours non choisis) */}
+              {!isActive && (
+                <span
+                  className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+                  style={{ background: jour.bg }}
+                  aria-hidden="true"
+                />
+              )}
+              <span
+                className="relative font-sans text-[9px] uppercase tracking-widest font-medium"
+                style={{ color: 'var(--encre-secondaire)' }}
+                aria-hidden="true"
               >
-                {/* Carte active glissante */}
-                {isActive && (
-                  <motion.div
-                    layoutId="week-active-card"
-                    className="absolute inset-0 rounded-xl"
-                    style={{ background: 'var(--velin)', boxShadow: '0 1px 6px color-mix(in srgb, var(--encre) 12%, transparent)' }}
-                    transition={{ type: 'spring', bounce: 0.18, duration: 0.36 }}
+                {jour.court}
+              </span>
+              <span
+                className="relative font-sans text-[11px] font-bold leading-tight text-center w-full truncate px-0.5"
+                style={{ color: 'var(--encre)' }}
+                aria-hidden="true"
+              >
+                {jour.label}
+              </span>
+              {/* Point « aujourd'hui » */}
+              <span className="relative h-1 flex items-center" aria-hidden="true">
+                {isToday && (
+                  <span
+                    className="block w-1 h-1 rounded-full"
+                    style={{ background: isActive ? jour.border : 'color-mix(in srgb, var(--encre) 35%, transparent)' }}
                   />
                 )}
-                {/* Hover tint pour les jours inactifs */}
-                {!isActive && (
-                  <span className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
-                    style={{ background: jour.bg }} />
-                )}
-                {/* Abréviation */}
-                <span className="relative z-10 font-sans text-[9px] uppercase tracking-widest font-medium"
-                  style={{ color: isActive ? jour.text : 'var(--encre-tertiaire)' }}>
-                  {jour.court}
-                </span>
-                {/* Label session */}
-                <span className="relative z-10 font-sans text-[11px] font-bold leading-tight text-center w-full truncate px-0.5"
-                  style={{ color: isActive ? jour.text : 'var(--encre-secondaire)' }}>
-                  {jour.label}
-                </span>
-                {/* Point aujourd'hui */}
-                <div className="relative z-10 h-1.5 flex items-center">
-                  {isToday && (
-                    <div className="w-1 h-1 rounded-full"
-                      style={{ background: isActive ? jour.border : 'color-mix(in srgb, var(--encre) 22%, transparent)' }} />
-                  )}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+              </span>
+            </button>
+          )
+        })}
+      </div>
 
       {/* Contenu du jour */}
       {session ? (

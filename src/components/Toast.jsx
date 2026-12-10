@@ -23,7 +23,6 @@ function ToastItem({ toast, onClose }) {
   const isErreur = type === 'erreur';
   const isSucces = type === 'succes';
   const Icon = isErreur ? AlertCircle : CheckCircle;
-  const colorBorder = isErreur ? 'border-rouge/40' : isSucces ? 'border-vert/40' : 'border-or/40';
   const colorIcon = isErreur ? 'text-rouge' : isSucces ? 'text-vert' : 'text-or';
 
   return (
@@ -35,14 +34,15 @@ function ToastItem({ toast, onClose }) {
       exit={{ y: 20, opacity: 0 }}
       transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
       onClick={() => onClose(id)}
-      className={`
+      // Verre liquide : la notification flotte au-dessus de la page, qu'on
+      // devine floutée derrière. La couleur de l'icône dit le type.
+      className="
+        verre-liquide verre-dense
         pointer-events-auto text-left cursor-pointer
-        flex items-center gap-3 px-5 py-3
-        bg-velin-clair text-encre
-        border ${colorBorder}
-        rounded-lg shadow-md
-        max-w-md
-      `}
+        flex items-center gap-3 min-h-[48px] px-5 py-3
+        text-encre rounded-[1.5rem] max-w-md
+        focus-visible:outline-offset-[-2px]
+      "
       role={isErreur ? 'alert' : 'status'}
       aria-live={isErreur ? 'assertive' : 'polite'}
     >

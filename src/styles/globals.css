@@ -206,14 +206,32 @@ a {
   background: var(--verre-pastille-arete);
 }
 
+/* Bouton en verre (BoutonVerre.jsx) : s'enfonce légèrement au toucher */
+.verre-bouton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .verre-bouton:active:not(:disabled) { transform: none; }
+}
+
+/* Verre dense (notifications, Toast.jsx) : même verre, fond plus couvrant.
+   Flou seul, comme --verre-flou (règle 1 de docs/verre-liquide.md). */
+.verre-liquide.verre-dense {
+  background: var(--verre-fond-dense);
+  -webkit-backdrop-filter: var(--verre-flou-dense);
+  backdrop-filter: var(--verre-flou-dense);
+}
+
 /* Navigateur sans backdrop-filter : verre dépoli opaque, texte lisible */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .verre-liquide { background: var(--verre-fond-opaque); }
+  .verre-liquide,
+  .verre-liquide.verre-dense { background: var(--verre-fond-opaque); }
 }
 
 /* Réglage système « réduire la transparence » : on rend le verre opaque */
 @media (prefers-reduced-transparency: reduce) {
-  .verre-liquide {
+  .verre-liquide,
+  .verre-liquide.verre-dense {
     background: var(--verre-fond-opaque);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
