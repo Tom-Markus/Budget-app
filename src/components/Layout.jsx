@@ -77,10 +77,10 @@ export default function Layout() {
 
   // Titre de l'onglet du navigateur (annoncé aussi par les lecteurs d'écran)
   useEffect(() => {
-    document.title = pageLabel && pageId !== 'accueil'
+    document.title = pageLabel
       ? `${pageLabel} · Tom’s Cabinet`
       : 'Tom’s Cabinet'
-  }, [pageId, pageLabel])
+  }, [pageLabel])
 
   return (
     <MotionConfig reducedMotion="user">

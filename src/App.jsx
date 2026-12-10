@@ -10,7 +10,7 @@
  *            └─ AppProvider   (envelopes + mouvements + soldes)
  *               └─ Routes
  *                  └─ Layout (Navbar + sous-onglets + Outlet)
- *                     ├─ /                             → Accueil (hub des catégories)
+ *                     ├─ /                             → Money, dernier sous-onglet ouvert
  *                     ├─ /money/enveloppes             → Enveloppes
  *                     ├─ /money/graphes-dettes         → GraphesEtDettes
  *                     ├─ /money/investment             → Investments
@@ -33,13 +33,12 @@ import { AppProvider } from './contexts/AppContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import AuthGate from './components/AuthGate'
 import Layout from './components/Layout'
-import Accueil from './pages/Accueil'
 import Enveloppes from './pages/Enveloppes'
-import { ANCIENNES_URLS, GROUPES, PAGES, cheminDuGroupe } from './lib/navigation'
+import { ANCIENNES_URLS, GROUPES, GROUPE_DEPART, PAGES, cheminDuGroupe } from './lib/navigation'
 
-// Code-splitting : seules les pages visitées sont téléchargées. L'Accueil
-// (page d'arrivée) et les Enveloppes (page la plus utilisée) restent dans
-// le bundle principal pour s'afficher sans attente.
+// Code-splitting : seules les pages visitées sont téléchargées. Les
+// Enveloppes (page d'arrivée par défaut) restent dans le bundle principal
+// pour s'afficher sans attente.
 const GraphesEtDettes = lazy(() => import('./pages/GraphesEtDettes'))
 const News = lazy(() => import('./pages/News'))
 const Investments = lazy(() => import('./pages/Investments'))
@@ -50,7 +49,6 @@ const Habitudes = lazy(() => import('./pages/Habitudes'))
 
 /** id de page (navigation.js) → composant affiché. */
 const COMPOSANTS_PAGES = {
-  accueil: Accueil,
   enveloppes: Enveloppes,
   'graphes-dettes': GraphesEtDettes,
   investment: Investments,
@@ -69,7 +67,7 @@ if (import.meta.env.DEV) {
   }
 }
 
-/** /money, /routine… : renvoie vers le dernier sous-onglet ouvert du groupe. */
+/** /, /money, /routine… : renvoie vers le dernier sous-onglet ouvert du groupe. */
 function RedirectionGroupe({ groupe }) {
   return <Navigate to={cheminDuGroupe(groupe)} replace />
 }
@@ -84,6 +82,7 @@ export default function App() {
             <AppProvider>
               <Routes>
                 <Route element={<Layout />}>
+                  <Route path="/" element={<RedirectionGroupe groupe={GROUPE_DEPART} />} />
                   {PAGES.map((page) => {
                     const Composant = COMPOSANTS_PAGES[page.id]
                     if (!Composant) return null

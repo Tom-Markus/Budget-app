@@ -7,8 +7,10 @@
  *   - les routes (App.jsx),
  *   - la barre du haut / du bas (Navbar.jsx),
  *   - la barre de sous-onglets (SousOnglets.jsx), affichée seulement si le
- *     groupe a PLUS D'UNE page,
- *   - les cartes de la page d'accueil.
+ *     groupe a PLUS D'UNE page.
+ *
+ * Il n'y a plus de page d'accueil : « / » ouvre la catégorie de départ
+ * (GROUPE_DEPART, Money), sur son dernier sous-onglet consulté.
  *
  * Ajouter un sous-onglet (ex. Health > Sommeil) =
  *   1. une ligne dans `pages` ci-dessous,
@@ -22,22 +24,16 @@
  *   icon        icône Lucide
  *   base        URL racine du groupe (/money…) qui redirige vers le dernier
  *               sous-onglet ouvert — seulement pour les groupes à sous-pages
- *   description phrase d'accroche de la carte sur la page d'accueil
+ *   description phrase de présentation de la catégorie
  *   utilitaire  true = hors navigation principale (Réglages → engrenage)
  *   pages[]     { id, label, path, bientot? }
  * ----------------------------------------------------------------------------
  */
 import {
-  CalendarCheck, HeartPulse, House, Newspaper, Settings, Wallet,
+  CalendarCheck, HeartPulse, Newspaper, Settings, Wallet,
 } from 'lucide-react'
 
 export const GROUPES = [
-  {
-    id: 'accueil',
-    label: 'Accueil',
-    icon: House,
-    pages: [{ id: 'accueil', label: 'Accueil', path: '/' }],
-  },
   {
     id: 'money',
     label: 'Money',
@@ -91,8 +87,8 @@ export const GROUPES = [
 /** Groupes de la navigation principale (barre du haut PC, barre du bas mobile). */
 export const GROUPES_PRINCIPAUX = GROUPES.filter((g) => !g.utilitaire)
 
-/** Catégories présentées en cartes sur la page d'accueil. */
-export const GROUPES_ACCUEIL = GROUPES_PRINCIPAUX.filter((g) => g.id !== 'accueil')
+/** Catégorie ouverte à l'arrivée sur l'app (URL « / »). */
+export const GROUPE_DEPART = GROUPES.find((g) => g.id === 'money')
 
 /** Groupe Réglages (engrenage de la barre du haut). */
 export const GROUPE_REGLAGES = GROUPES.find((g) => g.id === 'reglages')

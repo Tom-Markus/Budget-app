@@ -177,7 +177,7 @@ budget-app/
 │   │
 │   ├── components/             Composants du design system + composants techniques
 │   │   ├── Navbar.jsx              Catégories (haut PC / bas mobile) + engrenage Réglages
-│   │   ├── SousOnglets.jsx         Sous-onglets d'une catégorie (si plus d'une page)
+│   │   ├── SousOnglets.jsx         Sous-onglets « verre liquide » (si plus d'une page)
 │   │   ├── PageBientot.jsx         Page d'attente « Bientôt disponible »
 │   │   ├── EcranConnexion.jsx      Écran de connexion Google
 │   │   ├── GrandeEnveloppe.jsx     Enveloppe « Patrimoine » + ligne « à répartir »
@@ -206,8 +206,7 @@ budget-app/
 │   │       └── WidgetPortfolio.jsx     Mini-portfolio crypto personnalisable
 │   │
 │   └── pages/
-│       ├── Accueil.jsx             /                          « Bonjour, Tom » + cartes des catégories
-│       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes + créations + suppressions
+│       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
 │       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Bientôt disponible
@@ -399,9 +398,8 @@ pour cette étape :
    `src/lib/navigation.js` (ex. `{ id: 'sommeil', label: 'Sommeil', path: '/health/sommeil' }`).
 3. Associer l'id au composant dans `COMPOSANTS_PAGES` (`src/App.jsx`).
 
-La route, la barre de sous-onglets (qui apparaît dès qu'il y a 2 pages),
-les raccourcis de la page d'accueil et la mémoire du dernier onglet suivent
-automatiquement.
+La route, la barre de sous-onglets en verre liquide (qui apparaît dès qu'il
+y a 2 pages) et la mémoire du dernier onglet suivent automatiquement.
 
 ---
 

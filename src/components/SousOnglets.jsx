@@ -5,13 +5,19 @@
  * Dettes · Investment). Rendue par Layout UNIQUEMENT si la catégorie a plus
  * d'une page (voir aDesSousOnglets dans lib/navigation.js).
  *
- * Un seul composant, deux habillages selon la largeur :
- *   Mobile (<md) : sélecteur compact en haut de page — rail arrondi, pastille
- *                  claire qui glisse sous l'onglet actif. Onglets de largeur
- *                  égale tant qu'ils tiennent ; sinon le rail défile
- *                  horizontalement (prêt pour Health : Sport, Sommeil…).
- *   PC (md+)     : bandeau secondaire pleine largeur sous le header, onglets
- *                  soulignés d'un trait or qui glisse.
+ * Style « verre liquide » (classes .verre-liquide / .verre-liquide-pastille,
+ * jetons --verre-* dans tokens.css) : capsule translucide qui floute et ravive
+ * ce qui passe derrière, pastille de verre plus dense qui glisse en ressort
+ * sous l'onglet actif.
+ *
+ *   - Capsule collante (sticky) : elle reste en haut de l'écran pendant le
+ *     défilement et le contenu passe flouté dessous.
+ *   - Mobile : pleine largeur, onglets de largeur égale tant qu'ils tiennent ;
+ *     sinon la capsule défile horizontalement (prêt pour Health : Sport,
+ *     Sommeil…).
+ *   - PC : capsule centrée, ajustée à son contenu.
+ *   - « Réduire la transparence » (réglage système) ou navigateur sans flou :
+ *     verre opaque (voir globals.css).
  *
  * Accessibilité (motif ARIA « tabs », activation manuelle) :
  *   - role="tablist" / role="tab", aria-selected, aria-controls ;
@@ -28,7 +34,8 @@ import { motion } from 'framer-motion'
 
 import { ID_PANNEAU_SOUS_ONGLET } from '../lib/navigation'
 
-const TRANSITION_INDICATEUR = { duration: 0.35, ease: [0.32, 0.72, 0, 1] }
+// Ressort léger : la pastille « coule » d'un onglet à l'autre comme une goutte.
+const TRANSITION_PASTILLE = { type: 'spring', bounce: 0.22, duration: 0.5 }
 
 export default function SousOnglets({ groupe, pageActive }) {
   const navigate = useNavigate()
@@ -72,17 +79,20 @@ export default function SousOnglets({ groupe, pageActive }) {
   }
 
   return (
-    <div className="md:bg-velin-clair/70 md:border-b md:border-encre/[0.08]">
-      <div className="container-page pt-4 md:pt-0">
+    <div
+      className="sticky z-10 pointer-events-none"
+      style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+    >
+      <div className="container-page pt-4 md:pt-6 flex justify-center">
         <div
           ref={railRef}
           role="tablist"
           aria-label={`Sections de ${groupe.label}`}
           onKeyDown={handleKeyDown}
           className="
-            relative flex overflow-x-auto scrollbar-none
-            rounded-full bg-encre/[0.05] ring-1 ring-inset ring-encre/[0.04]
-            md:rounded-none md:bg-transparent md:ring-0 md:gap-1 md:justify-center
+            verre-liquide pointer-events-auto
+            relative flex gap-1 w-full md:w-auto max-w-full p-[3px]
+            rounded-full overflow-x-auto scrollbar-none
           "
         >
           {onglets.map((page) => {
@@ -99,30 +109,20 @@ export default function SousOnglets({ groupe, pageActive }) {
                 className={`
                   relative flex-1 shrink-0 md:flex-none
                   inline-flex items-center justify-center whitespace-nowrap
-                  min-h-[44px] md:min-h-[48px] px-3 md:px-4
+                  min-h-[44px] px-3.5 md:px-6 rounded-full
                   text-[13px] md:text-[0.9375rem] font-medium
                   transition-colors duration-300 ease-noble
-                  focus-visible:outline-offset-[-2px] focus-visible:rounded-full md:focus-visible:rounded-md
+                  focus-visible:outline-offset-[-2px] focus-visible:rounded-full
                   ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
                 `}
               >
                 {actif && (
-                  <>
-                    {/* Mobile : pastille claire */}
-                    <motion.span
-                      layoutId="sous-onglet-pastille"
-                      transition={TRANSITION_INDICATEUR}
-                      className="md:hidden absolute inset-1 rounded-full bg-velin-clair shadow-sm ring-1 ring-encre/[0.06]"
-                      aria-hidden="true"
-                    />
-                    {/* PC : trait or sous l'onglet */}
-                    <motion.span
-                      layoutId="sous-onglet-trait"
-                      transition={TRANSITION_INDICATEUR}
-                      className="hidden md:block absolute left-4 right-4 bottom-0 h-0.5 rounded-full bg-or"
-                      aria-hidden="true"
-                    />
-                  </>
+                  <motion.span
+                    layoutId="sous-onglet-pastille"
+                    transition={TRANSITION_PASTILLE}
+                    className="verre-liquide-pastille absolute inset-0 rounded-full"
+                    aria-hidden="true"
+                  />
                 )}
                 <span className="relative">{page.label}</span>
               </Link>

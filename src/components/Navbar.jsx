@@ -4,13 +4,13 @@
  * Navigation principale de l'app, générée depuis src/lib/navigation.js.
  *
  *   PC (md+)    : barre du haut bleu nuit + liseré signature :
- *                 logo · Accueil / Money / Routine / Health / News and markets ·
+ *                 logo · Money / Routine / Health / News and markets ·
  *                 date · indicateur de connexion · engrenage (Réglages).
  *                 Le wordmark apparaît à partir de lg, la date courte à partir
  *                 de lg et la date longue à partir de xl : la barre ne déborde
  *                 jamais, même à 768 px.
  *   Mobile (<md): barre du haut minimaliste (monomark + nom de la catégorie,
- *                 date, connexion, engrenage) + barre du bas fixe à 5 entrées.
+ *                 date, connexion, engrenage) + barre du bas fixe à 4 entrées.
  *
  * Un clic sur une catégorie ouvre son dernier sous-onglet consulté.
  * Les sous-onglets eux-mêmes sont rendus par SousOnglets.jsx (via Layout).
@@ -213,7 +213,7 @@ export default function Navbar({
           <Link
             to="/"
             className="flex items-center gap-3 shrink-0 group"
-            aria-label="Tom's Cabinet — accueil"
+            aria-label="Tom's Cabinet — Money"
           >
             <Monomark size={28} className="text-or" />
             <Wordmark className="hidden lg:inline text-velin-clair group-hover:text-or transition-colors duration-300 ease-noble" />

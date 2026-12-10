@@ -148,6 +148,36 @@ a {
   mix-blend-mode: multiply;
 }
 
+/* Verre liquide : capsule translucide floutée (sous-onglets).
+   Valeurs dans tokens.css (--verre-*), adaptées au thème sombre. */
+.verre-liquide {
+  background: var(--verre-fond);
+  border: 1px solid var(--verre-bord);
+  box-shadow: var(--verre-reflet), var(--verre-ombre);
+  -webkit-backdrop-filter: var(--verre-flou);
+  backdrop-filter: var(--verre-flou);
+}
+
+.verre-liquide-pastille {
+  background: var(--verre-pastille);
+  border: 1px solid var(--verre-pastille-bord);
+  box-shadow: var(--verre-pastille-ombre);
+}
+
+/* Navigateur sans backdrop-filter : verre dépoli opaque, texte lisible */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .verre-liquide { background: var(--verre-fond-opaque); }
+}
+
+/* Réglage système « réduire la transparence » : on rend le verre opaque */
+@media (prefers-reduced-transparency: reduce) {
+  .verre-liquide {
+    background: var(--verre-fond-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* Scrollbar invisible — utilisé sur la barre marchés */
 .scrollbar-none {
   scrollbar-width: none;
