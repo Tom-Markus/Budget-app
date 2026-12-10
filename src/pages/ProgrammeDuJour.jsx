@@ -18,7 +18,6 @@
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
  *   - « Copier un jour » : reprendre le programme d'un jour sur un autre,
  *     y compris d'un mode à l'autre (Lundi · Papa → Lundi · Maman).
- *   - Semaine d'un mode encore vide : bouton pour repartir de l'autre mode.
  *   Rien ne se coche ici : les blocs sont de simples créneaux (les habitudes
  *   à cocher sont dans l'onglet Habitudes).
  *
@@ -284,12 +283,6 @@ export default function ProgrammeDuJour() {
 
   const typeDuJour = vue === 'vacances' ? 'vacances' : typeJourDe(aujourdhui)
   const programmesRemplis = PROGRAMMES.filter((p) => blocsDe(p.cle).length > 0)
-  const vide = colonnes.every((c) => programmeVu[c.type].length === 0)
-  // Semaine du mode choisi vide, celle de l'autre mode remplie : on propose
-  // de repartir de l'autre (souvent, l'école ne change pas d'une maison à l'autre).
-  const autreMode = MODES_SEMAINE.find((m) => m.id !== mode)?.id
-  const semaineVide = JOURS_SEMAINE.every((t) => programmeVu[t.id].length === 0)
-  const autreRempli = JOURS_SEMAINE.some((t) => blocsDuMode(programme[t.id], autreMode).length > 0)
   const suffixeMode = vue === 'vacances' ? '' : ` · ${labelMode(mode)}`
 
   // Fiche ouverte : relue dans le programme (reflète une modification)
@@ -344,15 +337,6 @@ export default function ProgrammeDuJour() {
     showToast({ type: 'succes', message: `${source.label} copié sur ${cible.label}` })
   }
 
-  /** Semaine du mode choisi = copie de celle de l'autre mode (jour par jour). */
-  function reprendreAutreMode() {
-    for (const t of JOURS_SEMAINE) {
-      const blocs = blocsDuMode(programme[t.id], autreMode).map(copierBloc)
-      if (blocs.length) changerBlocs(t.id, () => blocs, mode)
-    }
-    showToast({ type: 'succes', message: `Semaine ${labelMode(autreMode)} copiée sur ${labelMode(mode)}` })
-  }
-
   /** Liste déroulante des programmes (regroupés par mode). */
   const optionsProgrammes = (liste) => [
     ...MODES_SEMAINE.map((m) => {
@@ -374,10 +358,13 @@ export default function ProgrammeDuJour() {
     >
       {/* ── Barre d'outils ── */}
       <div className="flex flex-wrap items-center gap-2">
-        <SelecteurVerre label="Programme affiché" options={VUES} valeur={vue} onChange={choisirVue} />
-        {vue === 'semaine' && (
-          <SelecteurVerre label="Semaine chez" options={MODES_SEMAINE} valeur={mode} onChange={choisirMode} />
-        )}
+        {/* Les deux sélecteurs restent sur la même ligne, même sur téléphone */}
+        <div className="flex flex-nowrap items-center gap-1.5 md:gap-2 max-md:w-full">
+          <SelecteurVerre label="Programme affiché" options={VUES} valeur={vue} onChange={choisirVue} className="max-md:flex-auto" />
+          {vue === 'semaine' && (
+            <SelecteurVerre label="Semaine chez" options={MODES_SEMAINE} valeur={mode} onChange={choisirMode} className="max-md:flex-auto" />
+          )}
+        </div>
         <span className="flex-1" />
         {programmesRemplis.length > 0 && (
           <button
@@ -453,26 +440,6 @@ export default function ProgrammeDuJour() {
             </button>
           </div>
         </section>
-      )}
-
-      {vide && (
-        <p className="t-body-secondaire">
-          {vue === 'vacances'
-            ? 'Ton programme de vacances est vide. '
-            : `Ta semaine chez ${labelMode(mode).toLowerCase()} est vide. `}
-          Touche un créneau de l&rsquo;agenda ou « Ajouter un bloc » pour commencer
-          (ex. 🌅 Morning de 06:45 à 07:30).
-        </p>
-      )}
-      {vue === 'semaine' && semaineVide && autreRempli && (
-        <button
-          type="button"
-          onClick={reprendreAutreMode}
-          className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
-        >
-          <Copy size={15} aria-hidden="true" />
-          Partir de la semaine {labelMode(autreMode)}
-        </button>
       )}
 
       {/* ── Téléphone : navigation jour par jour ── */}

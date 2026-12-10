@@ -21,7 +21,10 @@
  * « enfoncée » par les lecteurs d'écran.
  *
  * Zones tactiles de 44 px, focus visible dessiné à l'intérieur de la
- * capsule. Le guide complet (règles anti-bug) : docs/verre-liquide.md.
+ * capsule. Téléphone : version compacte (marges réduites, texte 13 px,
+ * icônes masquées) pour tenir à deux sélecteurs sur une ligne ; si la
+ * capsule reçoit de la place (ex. className="max-md:flex-auto"), les
+ * options s'élargissent pour la remplir. Le guide complet (règles anti-bug) : docs/verre-liquide.md.
  * ----------------------------------------------------------------------------
  */
 import { useId } from 'react'
@@ -47,8 +50,8 @@ export default function SelecteurVerre({ label, options, valeur, onChange, class
             aria-pressed={actif}
             onClick={() => onChange(id)}
             className={`
-              relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap
-              min-h-[44px] px-4 rounded-full text-sm font-medium
+              relative inline-flex flex-auto md:flex-none items-center justify-center gap-1.5 whitespace-nowrap
+              min-h-[44px] px-2 md:px-4 rounded-full text-[13px] md:text-sm font-medium
               transition-colors duration-300 ease-noble
               focus-visible:outline-offset-[-2px]
               ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
@@ -56,7 +59,7 @@ export default function SelecteurVerre({ label, options, valeur, onChange, class
           >
             {actif && <PastilleVerre layoutId={layoutId} />}
             <span className="relative inline-flex items-center gap-1.5">
-              {Icone && <Icone size={15} aria-hidden="true" />}
+              {Icone && <Icone size={15} aria-hidden="true" className="hidden md:block" />}
               {texte}
             </span>
           </button>
