@@ -118,26 +118,6 @@ export async function enregistrerProgramme(userId, typeJour, blocs) {
   if (error) throw echec('Enregistrement du programme impossible', error)
 }
 
-/** Coches du programme entre deux dates incluses → Map jour → Set<idItem>. */
-export async function chargerCochesProgrammePeriode(userId, debut, fin) {
-  const { data, error } = await supabase
-    .from('routine_programme_coches')
-    .select('jour, items')
-    .eq('user_id', userId)
-    .gte('jour', debut)
-    .lte('jour', fin)
-  if (error) throw echec('Chargement des coches impossible', error)
-  const parJour = new Map()
-  for (const ligne of data ?? []) {
-    const items = Array.isArray(ligne.items) ? ligne.items.filter((x) => typeof x === 'string') : []
-    parJour.set(ligne.jour, new Set(items))
-  }
-  return parJour
-}
-
-export async function enregistrerCochesProgramme(userId, jour, ids) {
-  const { error } = await supabase
-    .from('routine_programme_coches')
-    .upsert({ user_id: userId, jour, items: [...ids] }, { onConflict: 'user_id,jour' })
-  if (error) throw echec('Synchro des coches impossible', error)
-}
+// Le programme ne se coche plus (blocs = simples créneaux). La table
+// routine_programme_coches (migration 011) reste en base mais n'est plus lue
+// ni écrite par l'app.

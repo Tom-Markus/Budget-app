@@ -205,7 +205,7 @@ budget-app/
 │   │   ├── routine/                Composants des pages Routine
 │   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête des jours, heures, blocs en cascade, heure actuelle
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
-│   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (éléments à cocher, Modifier, Supprimer)
+│   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (horaire, note, Modifier, Supprimer)
 │   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
 │   │   └── news/                   Composants de la page Salon & marchés
 │   │       ├── BarreMarches.jsx        Bandeau défilant cours BTC/ETH/Or/indices

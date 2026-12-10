@@ -2,7 +2,7 @@
  * src/components/routine/DetailBloc.jsx
  * ----------------------------------------------------------------------------
  * Fiche d'un bloc de l'agenda (ouverte au toucher, comme un événement de
- * Google Agenda) : horaire, note, éléments à cocher, Modifier / Supprimer.
+ * Google Agenda) : horaire, note, Modifier / Supprimer.
  *
  * Mobile : feuille qui monte du bas. PC : fenêtre centrée.
  * Échap ou clic sur le fond : ferme. Le focus revient au bloc d'origine.
@@ -11,7 +11,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Pencil, Trash2, X } from 'lucide-react'
+import { Pencil, Trash2, X } from 'lucide-react'
 import { couleurBloc, heureDepuisMinutes } from '../../lib/routine'
 
 const EASE = [0.32, 0.72, 0, 1]
@@ -21,13 +21,8 @@ const h = (minutes) => heureDepuisMinutes(minutes).replace(':', 'h')
  * @param {object}   props
  * @param {object?}  props.cible       { bloc, debut, fin } ou null (fermé)
  * @param {string}   props.jourLabel   « Jeudi 10 décembre », « Vacances »…
- * @param {boolean}  props.cochable    les éléments se cochent pour ce jour
- * @param {string}   props.aideCoches  phrase affichée quand ce n'est pas cochable
- * @param {Set}      props.coches      id des éléments cochés ce jour-là
  */
-export default function DetailBloc({
-  cible, jourLabel, cochable, aideCoches, coches, onBasculer, onModifier, onSupprimer, onFermer,
-}) {
+export default function DetailBloc({ cible, jourLabel, onModifier, onSupprimer, onFermer }) {
   return createPortal(
     <AnimatePresence>
       {cible && (
@@ -35,10 +30,6 @@ export default function DetailBloc({
           key={cible.bloc.id}
           cible={cible}
           jourLabel={jourLabel}
-          cochable={cochable}
-          aideCoches={aideCoches}
-          coches={coches}
-          onBasculer={onBasculer}
           onModifier={onModifier}
           onSupprimer={onSupprimer}
           onFermer={onFermer}
@@ -49,9 +40,7 @@ export default function DetailBloc({
   )
 }
 
-function Contenu({
-  cible, jourLabel, cochable, aideCoches, coches, onBasculer, onModifier, onSupprimer, onFermer,
-}) {
+function Contenu({ cible, jourLabel, onModifier, onSupprimer, onFermer }) {
   const { bloc, debut, fin } = cible
   const fermerRef = useRef(onFermer)
   const fermerBoutonRef = useRef(null)
@@ -69,7 +58,6 @@ function Contenu({
   }, [])
 
   const couleur = couleurBloc(bloc.couleur)
-  const faits = bloc.items.filter((it) => coches.has(it.id)).length
 
   return (
     <motion.div
@@ -121,62 +109,14 @@ function Contenu({
           </button>
         </div>
 
-        <div className="overflow-y-auto overscroll-contain px-5 md:px-6 py-4 space-y-3">
-          {bloc.note && <p className="t-meta italic">{bloc.note}</p>}
-
-          {bloc.items.length === 0 ? (
-            <p className="t-meta">Aucun élément dans ce bloc.</p>
-          ) : (
-            <>
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="t-label">Éléments</p>
-                {cochable && (
-                  <p className="t-meta tabular-nums">{faits} / {bloc.items.length}</p>
-                )}
-              </div>
-              <ul className={cochable ? '-mx-2' : 'space-y-1.5'}>
-                {bloc.items.map((it) => {
-                  const fait = coches.has(it.id)
-                  if (!cochable) {
-                    return (
-                      <li key={it.id} className="flex items-baseline justify-between gap-3 t-body-secondaire">
-                        <span className="flex items-baseline gap-2 min-w-0">
-                          <span className="w-1 h-1 rounded-full bg-encre-tertiaire shrink-0 translate-y-[-3px]" aria-hidden="true" />
-                          <span className="min-w-0">{it.label}</span>
-                        </span>
-                        {it.duree && <span className="t-meta shrink-0 tabular-nums">{it.duree}</span>}
-                      </li>
-                    )
-                  }
-                  return (
-                    <li key={it.id}>
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={fait}
-                        onClick={() => onBasculer(it.id)}
-                        className="w-full flex items-center gap-3 min-h-[44px] px-2 rounded-md text-left hover:bg-encre/[0.04]"
-                      >
-                        <span
-                          className={`grid place-items-center shrink-0 w-[22px] h-[22px] rounded-full border-2 border-solid transition-colors duration-300 ease-noble
-                            ${fait ? 'bg-or border-or text-velin-clair' : 'border-encre/[0.2] text-transparent'}`}
-                          aria-hidden="true"
-                        >
-                          <Check size={13} strokeWidth={3} />
-                        </span>
-                        <span className={`flex-1 min-w-0 transition-colors duration-300 ${fait ? 'line-through text-encre-tertiaire' : 'text-encre'}`}>
-                          {it.label}
-                        </span>
-                        {it.duree && <span className="t-meta shrink-0 tabular-nums">{it.duree}</span>}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-              {!cochable && aideCoches && <p className="t-meta">{aideCoches}</p>}
-            </>
-          )}
-        </div>
+        {/* Note (s'il y en a une) */}
+        {bloc.note ? (
+          <div className="overflow-y-auto overscroll-contain px-5 md:px-6 py-4">
+            <p className="t-meta italic whitespace-pre-line">{bloc.note}</p>
+          </div>
+        ) : (
+          <div className="h-4" aria-hidden="true" />
+        )}
 
         <div
           className="flex items-center gap-2 px-5 md:px-6 pt-3 border-t border-encre/[0.08]"

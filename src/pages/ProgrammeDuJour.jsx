@@ -7,16 +7,15 @@
  *   - Téléphone : 3 jours (hier, aujourd'hui, demain) ; flèches ou glisser
  *     du doigt pour avancer / reculer d'un jour, « Aujourd'hui » pour revenir.
  * Chaque utilisateur construit sa « semaine type » (vide au départ) :
- *   bloc    = moment de la journée (🌅 Morning, 06:45 → 07:30), couleur, note ;
- *   élément = ce qu'on y fait (Douche froide — 10 min), à cocher.
+ *   bloc = moment de la journée (🌅 Morning, 06:45 → 07:30), couleur, note.
  *
  *   - Onglet « Vacances » : un programme à part, pour les jours de congé.
- *   - Toucher un bloc : sa fiche (éléments à cocher, Modifier, Supprimer).
+ *   - Toucher un bloc : sa fiche (horaire, note, Modifier, Supprimer).
  *   - Toucher un créneau vide : nouveau bloc à cette heure.
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
  *   - « Copier un jour » : reprendre le programme d'un jour sur un autre.
- *   - Les éléments se cochent pour aujourd'hui et les jours passés
- *     (rattrapage), pas pour les jours à venir.
+ *   Rien ne se coche ici : les blocs sont de simples créneaux (les habitudes
+ *   à cocher sont dans l'onglet Habitudes).
  *
  * Données : Supabase (migration 011). Les modifications partent ~0,7 s après
  * la dernière action (une requête pour plusieurs changements rapides), et
@@ -51,7 +50,6 @@ import * as api from '../lib/routineApi'
 const CLE_VUE = 'tc:routine:vacances'
 const DELAI_SAUVEGARDE = 700
 const JOURS_SEMAINE = TYPES_JOUR.filter((t) => t.id !== 'vacances')
-const AUCUNE_COCHE = new Set()
 const VUES = [
   { id: 'semaine', label: 'Semaine type', Icone: CalendarDays },
   { id: 'vacances', label: 'Vacances', Icone: Palmtree },
@@ -81,9 +79,9 @@ function minutesMaintenant() {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-/** Copie profonde avec de nouveaux id (les coches de deux jours ne se mélangent pas). */
+/** Copie avec un nouvel id (deux jours ne partagent jamais le même bloc). */
 function copierBloc(b) {
-  return { ...b, id: nouvelId(), items: b.items.map((it) => ({ ...it, id: nouvelId() })) }
+  return { ...b, id: nouvelId(), items: [] }
 }
 
 /** Blocs triés par heure de début (sans heure : à la fin). */
@@ -101,7 +99,6 @@ export default function ProgrammeDuJour() {
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
   const [programme, setProgramme] = useState({}) // typeJour → blocs[]
-  const [coches, setCoches] = useState(() => new Map()) // jour → Set<idItem>
   const [vue, setVue] = useState(lireVue) // semaine | vacances
   const [detail, setDetail] = useState(null) // { type, date, blocId }
   const [formulaire, setFormulaire] = useState(null) // { type?, bloc?, initial?, joursInitiaux? }
@@ -113,7 +110,7 @@ export default function ProgrammeDuJour() {
   const [decalage, setDecalage] = useState(0)
 
   // Changements pas encore envoyés à Supabase (voir « Sauvegardes groupées »)
-  const attente = useRef({ programme: {}, coches: {} })
+  const attente = useRef({ programme: {} })
   const minuteur = useRef(null)
 
   const semaine = useMemo(() => joursDeLaSemaine(aujourdhui), [aujourdhui])
@@ -126,12 +123,6 @@ export default function ProgrammeDuJour() {
     if (vue === 'vacances') return [aujourdhui]
     return troisJours ? joursAutour(centre) : semaine
   }, [vue, troisJours, centre, aujourdhui, semaine])
-
-  // Coches chargées : la semaine en cours (compteur du jour) + ce qui est
-  // affiché (sur téléphone, on peut sortir de la semaine). Dates ISO :
-  // l'ordre alphabétique est l'ordre chronologique.
-  const debutCoches = dates[0] < semaine[0] ? dates[0] : semaine[0]
-  const finCoches = dates[dates.length - 1] > semaine[6] ? dates[dates.length - 1] : semaine[6]
 
   useEffect(() => {
     const t = setInterval(() => setMaintenant(minutesMaintenant()), 30_000)
@@ -155,28 +146,6 @@ export default function ProgrammeDuJour() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { charger() }, [charger])
 
-  // Coches de la période (rechargées quand elle change)
-  useEffect(() => {
-    if (!user) return
-    let actif = true
-    api.chargerCochesProgrammePeriode(user.id, debutCoches, finCoches)
-      .then((parJour) => {
-        if (!actif) return
-        // Garde ce qui attend encore d'être envoyé (coché pendant le chargement)
-        setCoches(() => {
-          const next = new Map(parJour)
-          for (const [jour, ids] of Object.entries(attente.current.coches)) next.set(jour, ids)
-          return next
-        })
-      })
-      .catch((e) => {
-        if (actif && !estTableManquante(e.cause)) {
-          showToast({ type: 'erreur', message: e.message, duration: 3000 })
-        }
-      })
-    return () => { actif = false }
-  }, [user, debutCoches, finCoches, showToast])
-
   // ------------------------------------------------------------ Sauvegardes groupées
   const userRef = useRef(user)
   const toastRef = useRef(showToast)
@@ -184,14 +153,11 @@ export default function ProgrammeDuJour() {
 
   const vider = useCallback(async () => {
     clearTimeout(minuteur.current)
-    const { programme: prog, coches: ch } = attente.current
-    attente.current = { programme: {}, coches: {} }
+    const { programme: prog } = attente.current
+    attente.current = { programme: {} }
     const uid = userRef.current?.id
     if (!uid) return
-    const envois = [
-      ...Object.entries(prog).map(([type, blocs]) => api.enregistrerProgramme(uid, type, blocs)),
-      ...Object.entries(ch).map(([jour, ids]) => api.enregistrerCochesProgramme(uid, jour, ids)),
-    ]
+    const envois = Object.entries(prog).map(([type, blocs]) => api.enregistrerProgramme(uid, type, blocs))
     const resultats = await Promise.allSettled(envois)
     const echec = resultats.find((r) => r.status === 'rejected')
     if (echec) toastRef.current({ type: 'erreur', message: echec.reason.message, duration: 3500 })
@@ -217,18 +183,6 @@ export default function ProgrammeDuJour() {
       const blocs = trier(transformer(prev[type] ?? []))
       attente.current.programme[type] = blocs
       return { ...prev, [type]: blocs }
-    })
-    planifier()
-  }
-
-  function basculerItem(jour, id) {
-    setCoches((prev) => {
-      const next = new Map(prev)
-      const ids = new Set(next.get(jour) ?? [])
-      if (ids.has(id)) ids.delete(id); else ids.add(id)
-      next.set(jour, ids)
-      attente.current.coches[jour] = ids
-      return next
     })
     planifier()
   }
@@ -265,9 +219,6 @@ export default function ProgrammeDuJour() {
   )
 
   const typeDuJour = vue === 'vacances' ? 'vacances' : typeJourDe(aujourdhui)
-  const itemsDuJour = (programme[typeDuJour] ?? []).flatMap((b) => b.items)
-  const cochesDuJour = coches.get(aujourdhui) ?? AUCUNE_COCHE
-  const faitsDuJour = itemsDuJour.filter((it) => cochesDuJour.has(it.id)).length
   const typesRemplis = TYPES_JOUR.filter((t) => (programme[t.id]?.length ?? 0) > 0)
   const vide = colonnes.every((c) => (programme[c.type]?.length ?? 0) === 0)
 
@@ -322,22 +273,10 @@ export default function ProgrammeDuJour() {
   }
 
   const colonneDetail = detail && colonnes.find((c) => c.type === detail.type && c.date === detail.date)
-  const dateDetail = detail?.date ?? null
-  const cochableDetail = !!dateDetail && dateDetail <= aujourdhui
 
   return (
     <Cadre
-      sousTitre={(
-        <>
-          {majuscule(fmtDate.format(dateDepuisISO(aujourdhui)))}
-          {itemsDuJour.length > 0 && (
-            <span className="text-encre-tertiaire">
-              {' · '}
-              <span className="tabular-nums">{faitsDuJour}/{itemsDuJour.length}</span> fait{faitsDuJour > 1 ? 's' : ''} aujourd&rsquo;hui
-            </span>
-          )}
-        </>
-      )}
+      sousTitre={majuscule(fmtDate.format(dateDepuisISO(aujourdhui)))}
     >
       {/* ── Barre d'outils ── */}
       <div className="flex flex-wrap items-center gap-2">
@@ -461,7 +400,6 @@ export default function ProgrammeDuJour() {
         heures={heures}
         aujourdhui={aujourdhui}
         maintenant={maintenant}
-        coches={coches}
         onOuvrir={(type, date, blocId) => setDetail({ type, date, blocId })}
         onCreneau={(type, minutes) => ouvrirNouveau({
           heure: heureDepuisMinutes(minutes),
@@ -472,10 +410,6 @@ export default function ProgrammeDuJour() {
       <DetailBloc
         cible={formulaire || aSupprimer ? null : cibleDetail}
         jourLabel={colonneDetail?.long ?? labelType(detail?.type)}
-        cochable={cochableDetail}
-        aideCoches={dateDetail && dateDetail > aujourdhui ? 'Tu pourras cocher ces éléments le jour même.' : ''}
-        coches={(dateDetail && coches.get(dateDetail)) || AUCUNE_COCHE}
-        onBasculer={(id) => dateDetail && basculerItem(dateDetail, id)}
         onModifier={() => {
           setFormulaire({ type: detail.type, bloc: cibleDetail.bloc })
           setDetail(null)

@@ -3,13 +3,11 @@
  * ----------------------------------------------------------------------------
  * Grille heures × jours façon Google Agenda :
  *   - en-tête des jours en haut de la grille (il défile avec elle, il ne
- *     reste pas collé en haut de l'écran), jour du jour en pastille or,
- *     avancement « 3/9 » des jours passés et du jour même ;
+ *     reste pas collé en haut de l'écran), jour du jour en pastille or ;
  *   - lignes d'heure + demi-heure plus discrète ; heure actuelle en rouge
  *     (ligne + étiquette dans la gouttière) ;
  *   - blocs : fond plein teinté de leur couleur (sans liseré), titre en haut
- *     (coupé par « … » si trop long), horaire dès 45 min, note dès 2 h,
- *     avancement ou coche ✓ en haut à droite ;
+ *     (coupé par « … » si trop long), horaire dès 45 min, note dès 2 h ;
  *   - blocs qui se chevauchent : en cascade (le suivant recouvre en partie
  *     le précédent, fin contour clair entre les deux), comme Google Agenda.
  *   - bloc en cours : légère ombre (pas de contour) ; la ligne rouge de
@@ -24,7 +22,6 @@
  * ----------------------------------------------------------------------------
  */
 import { useMemo, useRef } from 'react'
-import { Check } from 'lucide-react'
 import {
   MINUTES_JOUR, blocEnCours, couleurBloc, dateDepuisISO, disposerPlages, heureDepuisMinutes,
   minutesDepuisHeure,
@@ -41,13 +38,12 @@ const finTexte = (fin) => (fin >= MINUTES_JOUR ? '24h00' : h(fin))
  * @param {{debut:number, fin:number}} props.heures  heures affichées
  * @param {string}   props.aujourdhui     « AAAA-MM-JJ »
  * @param {number}   props.maintenant     minutes depuis minuit
- * @param {Map}      props.coches         jour → Set<idItem>
  * @param {Function} props.onOuvrir       (type, date, blocId)
  * @param {Function} props.onCreneau      (type, minutes) — clic sur un créneau vide
  * @param {Function} [props.onGlisser]    (+1 | -1) — glisser du doigt (téléphone)
  */
 export default function Agenda({
-  colonnes, programme, plagesParType, heures, aujourdhui, maintenant, coches, onOuvrir, onCreneau,
+  colonnes, programme, plagesParType, heures, aujourdhui, maintenant, onOuvrir, onCreneau,
   onGlisser = null,
 }) {
   const nbHeures = heures.fin - heures.debut
@@ -104,8 +100,6 @@ export default function Agenda({
             key={c.date}
             colonne={c}
             aujourdhui={aujourdhui}
-            blocs={programme[c.type] ?? []}
-            coches={coches.get(c.date)}
           />
         ))}
       </div>
@@ -145,7 +139,6 @@ export default function Agenda({
               heures={heures}
               aujourdhui={aujourdhui}
               maintenant={maintenant}
-              coches={coches.get(c.date)}
               onOuvrir={(blocId) => onOuvrir(c.type, c.date, blocId)}
               onClic={(e) => surCreneau(e, c.type)}
             />
@@ -156,15 +149,11 @@ export default function Agenda({
   )
 }
 
-/** Nom court du jour, date (pastille or le jour même), avancement « 3/9 ». */
-function EnteteJour({ colonne, aujourdhui, blocs, coches }) {
+/** Nom court du jour et date (pastille or le jour même). */
+function EnteteJour({ colonne, aujourdhui }) {
   const vacances = colonne.type === 'vacances'
   const estAujourdhui = !vacances && colonne.date === aujourdhui
   const passe = !vacances && colonne.date < aujourdhui
-  const total = blocs.reduce((n, b) => n + b.items.length, 0)
-  const faits = blocs.reduce((n, b) => n + b.items.filter((it) => coches?.has(it.id)).length, 0)
-  const avancement = !vacances && total > 0 && colonne.date <= aujourdhui
-  const complet = avancement && faits === total
 
   return (
     <div className="flex flex-col items-center gap-1 py-2.5 md:py-3 min-w-0" aria-hidden="true">
@@ -182,12 +171,6 @@ function EnteteJour({ colonne, aujourdhui, blocs, coches }) {
           {dateDepuisISO(colonne.date).getDate()}
         </span>
       )}
-      {/* Hauteur réservée même sans avancement : les en-têtes restent alignés */}
-      <span className="h-3.5 inline-flex items-center gap-0.5 text-[10px] leading-none tabular-nums text-encre-tertiaire">
-        {avancement && (complet
-          ? <><Check size={11} strokeWidth={3} className="text-or" />{total}/{total}</>
-          : `${faits}/${total}`)}
-      </span>
     </div>
   )
 }
@@ -222,13 +205,12 @@ function Gouttiere({ heures, maintenant }) {
   )
 }
 
-function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOuvrir, onClic }) {
+function Colonne({ colonne, plages, heures, aujourdhui, maintenant, onOuvrir, onClic }) {
   const nbHeures = heures.fin - heures.debut
   const vacances = colonne.type === 'vacances'
   const estAujourdhui = colonne.date === aujourdhui
   const enCoursId = estAujourdhui ? blocEnCours(plages, maintenant) : null
   const disposees = useMemo(() => disposerPlages(plages), [plages])
-  const cochable = colonne.date <= aujourdhui
   const ligneMaintenant = estAujourdhui && !vacances
     && maintenant >= heures.debut * 60 && maintenant < heures.fin * 60
 
@@ -252,8 +234,6 @@ function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOu
             key={plage.bloc.id}
             plage={plage}
             heures={heures}
-            coches={coches}
-            cochable={cochable}
             enCours={plage.bloc.id === enCoursId}
             onOuvrir={onOuvrir}
           />
@@ -273,13 +253,10 @@ function Colonne({ colonne, plages, heures, aujourdhui, maintenant, coches, onOu
   )
 }
 
-function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
+function Bloc({ plage, heures, enCours, onOuvrir }) {
   const { bloc, debut, fin, colonne: col, colonnes } = plage
   const couleur = couleurBloc(bloc.couleur)
   const duree = fin - debut
-  const nbItems = bloc.items.length
-  const faits = bloc.items.filter((it) => coches?.has(it.id)).length
-  const termine = cochable && nbItems > 0 && faits === nbItems
   const chevauche = colonnes > 1
   // Bloc en cascade (étroit) : l'heure de début suffit
   const horaire = chevauche ? h(debut) : `${h(debut)} – ${finTexte(fin)}`
@@ -294,7 +271,6 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
   // Ce qui tient dans la hauteur (heure = 48 px téléphone, 56 px PC)
   const avecHoraire = duree >= 45
   const avecNote = !!bloc.note && duree >= 120 && !chevauche
-  const avecAvancement = nbItems > 0 && cochable && !chevauche
 
   return (
     <li>
@@ -303,7 +279,6 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
         onClick={() => onOuvrir(bloc.id)}
         aria-label={[
           `${h(debut)} à ${fin >= MINUTES_JOUR ? 'minuit' : h(fin)}`, bloc.titre,
-          nbItems ? (cochable ? `${faits} sur ${nbItems} faits` : `${nbItems} éléments`) : '',
           enCours ? 'en cours' : '',
         ].filter(Boolean).join(', ')}
         aria-current={enCours ? 'time' : undefined}
@@ -317,32 +292,21 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
           left: `calc(${gauche}% + 2px)`,
           width: `calc(${largeur}% - 4px)`,
           zIndex: z,
-          background: `color-mix(in srgb, ${couleur} var(${termine ? '--agenda-fond-fait' : '--agenda-fond-bloc'}), var(--velin-clair))`,
+          background: `color-mix(in srgb, ${couleur} var(--agenda-fond-bloc), var(--velin-clair))`,
         }}
       >
-        <span className="flex items-start gap-1 w-full min-w-0">
-          <span className={`flex-1 min-w-0 truncate text-[11px] md:text-xs font-semibold leading-tight ${termine ? 'text-[color:var(--agenda-texte-secondaire)]' : 'text-encre'}`}>
-            {/* Bloc en cascade sur téléphone : pas d'emoji, place au titre */}
-            {bloc.emoji && (
-              <span className={`mr-1 ${chevauche ? 'hidden md:inline' : ''}`} aria-hidden="true">{bloc.emoji}</span>
-            )}
-            {bloc.titre}
-            {/* Bloc court : l'heure de début sur la même ligne (PC) */}
-            {!avecHoraire && (
-              <span className="hidden md:inline font-normal tabular-nums text-[color:var(--agenda-texte-secondaire)]" aria-hidden="true">
-                {' · '}{h(debut)}
-              </span>
-            )}
-          </span>
-          {avecAvancement && (termine ? (
-            <span className="grid place-items-center w-3.5 h-3.5 mt-px rounded-full shrink-0" style={{ background: couleur }} aria-hidden="true">
-              <Check size={9} strokeWidth={3.5} className="text-velin-clair" />
+        <span className="block w-full min-w-0 truncate text-[11px] md:text-xs font-semibold leading-tight text-encre">
+          {/* Bloc en cascade sur téléphone : pas d'emoji, place au titre */}
+          {bloc.emoji && (
+            <span className={`mr-1 ${chevauche ? 'hidden md:inline' : ''}`} aria-hidden="true">{bloc.emoji}</span>
+          )}
+          {bloc.titre}
+          {/* Bloc court : l'heure de début sur la même ligne (PC) */}
+          {!avecHoraire && (
+            <span className="hidden md:inline font-normal tabular-nums text-[color:var(--agenda-texte-secondaire)]" aria-hidden="true">
+              {' · '}{h(debut)}
             </span>
-          ) : (
-            <span className="shrink-0 text-[10px] md:text-[11px] leading-tight tabular-nums text-[color:var(--agenda-texte-secondaire)]" aria-hidden="true">
-              {faits}/{nbItems}
-            </span>
-          ))}
+          )}
         </span>
         {avecHoraire && (
           <span className="block w-full truncate text-[10px] md:text-[11px] leading-tight tabular-nums text-[color:var(--agenda-texte-secondaire)] mt-px" aria-hidden="true">

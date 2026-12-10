@@ -2,7 +2,7 @@
  * src/components/routine/FormulaireBloc.jsx
  * ----------------------------------------------------------------------------
  * Création / modification d'un bloc du programme (ex. « 🌅 Morning —
- * 06:45 → 07:30 ») et de ses éléments (« Douche froide — 10 min »).
+ * 06:45 → 07:30 ») : emoji, titre, horaire, couleur, note.
  * Nouveau bloc : on peut l'ajouter à plusieurs jours d'un coup.
  *
  * Mobile : feuille qui monte du bas, défilable. PC : fenêtre centrée.
@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { COULEURS_BLOC, LIMITES, nouvelId } from '../../lib/routine'
 
 const EASE = [0.32, 0.72, 0, 1]
@@ -71,8 +71,6 @@ function Contenu({ bloc, initial, typeLabel, joursChoix, joursInitiaux, onFermer
   const [jours, setJours] = useState(() => new Set(joursInitiaux))
   const [tente, setTente] = useState(false)
   const titreRef = useRef(null)
-  const dernierItemRef = useRef(null)
-  const [focusDernier, setFocusDernier] = useState(false)
 
   // onFermer peut changer à chaque rendu du parent : on garde la dernière
   // version dans une ref pour n'installer l'écoute d'Échap qu'une fois.
@@ -91,28 +89,7 @@ function Contenu({ bloc, initial, typeLabel, joursChoix, joursInitiaux, onFermer
     }
   }, [])
 
-  useEffect(() => {
-    if (!focusDernier) return
-    dernierItemRef.current?.focus()
-    setFocusDernier(false) // eslint-disable-line react-hooks/set-state-in-effect -- remise à zéro d'un drapeau ponctuel
-  }, [focusDernier])
-
   const maj = (champs) => setF((x) => ({ ...x, ...champs }))
-  const majItem = (id, champs) => setF((x) => ({
-    ...x, items: x.items.map((it) => (it.id === id ? { ...it, ...champs } : it)),
-  }))
-  const deplacerItem = (i, sens) => setF((x) => {
-    const items = [...x.items]
-    const j = i + sens
-    if (j < 0 || j >= items.length) return x
-    ;[items[i], items[j]] = [items[j], items[i]]
-    return { ...x, items }
-  })
-  const ajouterItem = () => {
-    if (f.items.length >= LIMITES.itemsParBloc) return
-    setF((x) => ({ ...x, items: [...x.items, { id: nouvelId(), label: '', duree: '' }] }))
-    setFocusDernier(true)
-  }
 
   function enregistrer(e) {
     e.preventDefault()
@@ -120,14 +97,14 @@ function Contenu({ bloc, initial, typeLabel, joursChoix, joursInitiaux, onFermer
     if (!f.titre.trim()) { titreRef.current?.focus(); return }
     if (!f.heure || f.fin === f.heure || (joursChoix && jours.size === 0)) return
     const ordre = joursChoix?.map((j) => j.id) ?? []
+    // Les éléments (sous-tâches à cocher) n'existent plus : un bloc
+    // enregistré n'en garde aucun.
     onEnregistrer({
       ...f,
       titre: f.titre.trim(),
       emoji: f.emoji.trim(),
       note: f.note.trim(),
-      items: f.items
-        .map((it) => ({ ...it, label: it.label.trim(), duree: it.duree.trim() }))
-        .filter((it) => it.label),
+      items: [],
     }, ordre.filter((id) => jours.has(id)))
   }
 
@@ -329,60 +306,6 @@ function Contenu({ bloc, initial, typeLabel, joursChoix, joursInitiaux, onFermer
               className={`${champ} w-full h-auto py-2.5 mt-1.5 resize-none`}
             />
           </label>
-
-          {/* Éléments */}
-          <fieldset>
-            <legend className="t-label">Éléments</legend>
-            {f.items.length === 0 && (
-              <p className="t-meta mt-1.5">Aucun élément. Un bloc peut aussi rester un simple repère horaire.</p>
-            )}
-            <ul className="mt-2 space-y-2">
-              {f.items.map((it, i) => (
-                <li key={it.id} className="flex items-center gap-1.5">
-                  <input
-                    ref={i === f.items.length - 1 ? dernierItemRef : undefined}
-                    value={it.label}
-                    onChange={(e) => majItem(it.id, { label: e.target.value })}
-                    maxLength={LIMITES.label}
-                    placeholder="Ex. Douche froide"
-                    aria-label={`Élément ${i + 1}`}
-                    className={`${champ} flex-1 min-w-0`}
-                  />
-                  <input
-                    value={it.duree}
-                    onChange={(e) => majItem(it.id, { duree: e.target.value })}
-                    maxLength={LIMITES.duree}
-                    placeholder="10 min"
-                    aria-label={`Durée de l'élément ${i + 1}`}
-                    className={`${champ} w-20 shrink-0 text-center`}
-                  />
-                  <span className="hidden sm:flex">
-                    <BoutonIcone label="Monter" onClick={() => deplacerItem(i, -1)} disabled={i === 0}>
-                      <ArrowUp size={15} />
-                    </BoutonIcone>
-                    <BoutonIcone label="Descendre" onClick={() => deplacerItem(i, 1)} disabled={i === f.items.length - 1}>
-                      <ArrowDown size={15} />
-                    </BoutonIcone>
-                  </span>
-                  <BoutonIcone
-                    label={`Retirer l'élément ${i + 1}`}
-                    onClick={() => setF((x) => ({ ...x, items: x.items.filter((y) => y.id !== it.id) }))}
-                  >
-                    <Trash2 size={15} />
-                  </BoutonIcone>
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={ajouterItem}
-              disabled={f.items.length >= LIMITES.itemsParBloc}
-              className="mt-3 inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-dashed border-encre/[0.2] text-sm text-encre-secondaire hover:text-encre hover:border-or/50 disabled:opacity-40"
-            >
-              <Plus size={15} aria-hidden="true" />
-              Ajouter un élément
-            </button>
-          </fieldset>
         </div>
 
         {/* Pied */}
@@ -406,19 +329,5 @@ function Contenu({ bloc, initial, typeLabel, joursChoix, joursInitiaux, onFermer
         </div>
       </motion.form>
     </motion.div>
-  )
-}
-
-function BoutonIcone({ label, children, ...props }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="grid place-items-center w-11 h-11 shrink-0 rounded-full text-encre-tertiaire hover:text-encre hover:bg-encre/[0.05] disabled:opacity-30"
-      {...props}
-    >
-      {children}
-    </button>
   )
 }
