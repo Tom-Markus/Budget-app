@@ -26,7 +26,7 @@
  *               sous-onglet ouvert — seulement pour les groupes à sous-pages
  *   description phrase de présentation de la catégorie
  *   utilitaire  true = hors navigation principale (Réglages → engrenage)
- *   pages[]     { id, label, path, bientot? }
+ *   pages[]     { id, label, path }
  * ----------------------------------------------------------------------------
  */
 import {
@@ -53,8 +53,8 @@ export const GROUPES = [
     base: '/routine',
     description: 'Ton programme du jour et tes habitudes.',
     pages: [
-      { id: 'programme-du-jour', label: 'Programme du jour', path: '/routine/programme-du-jour', bientot: true },
-      { id: 'habitudes', label: 'Habitudes', path: '/routine/habitudes', bientot: true },
+      { id: 'programme-du-jour', label: 'Programme du jour', path: '/routine/programme-du-jour' },
+      { id: 'habitudes', label: 'Habitudes', path: '/routine/habitudes' },
     ],
   },
   {
