@@ -66,6 +66,38 @@ export const TYPES_JOUR = [
   { id: 'vacances', label: 'Vacances', court: 'Vacances' },
 ]
 
+// ----------------------------------------------------------------------------
+// Semaine type : mode Papa / Maman (garde partagée)
+// ----------------------------------------------------------------------------
+// Deux semaines types, une par maison. Pas de colonne en base pour ça : la
+// ligne « lundi » de routine_programme garde les blocs des DEUX modes, chaque
+// bloc porte son mode (bloc.mode). Un bloc sans mode (créé avant l'ajout des
+// modes) appartient à Papa. Le programme Vacances n'a pas de mode.
+
+export const MODES_SEMAINE = [
+  { id: 'papa', label: 'Papa' },
+  { id: 'maman', label: 'Maman' },
+]
+export const MODE_PAR_DEFAUT = 'papa'
+
+const modeDe = (bloc) => (bloc.mode === 'maman' ? 'maman' : MODE_PAR_DEFAUT)
+
+/** Blocs d'un mode (« papa » / « maman ») dans la liste complète d'un jour. */
+export function blocsDuMode(blocs, mode) {
+  return (blocs ?? []).filter((b) => modeDe(b) === mode)
+}
+
+/**
+ * Liste complète d'un jour où les blocs de `mode` sont remplacés par
+ * `nouveaux` (marqués de ce mode). Les blocs de l'autre mode ne bougent pas.
+ */
+export function avecBlocsDuMode(blocs, mode, nouveaux) {
+  return [
+    ...(blocs ?? []).filter((b) => modeDe(b) !== mode),
+    ...nouveaux.map((b) => ({ ...b, mode })),
+  ]
+}
+
 const ORDRE_GETDAY = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 
 /** Type de journée (« lundi »…) d'une date « AAAA-MM-JJ ». */
@@ -221,7 +253,7 @@ export const LIMITES = {
   label: 80,
   duree: 20,
   nomHabitude: 80,
-  blocs: 40,
+  blocs: 40, // par jour ET par mode (Papa, Maman)
   itemsParBloc: 30,
 }
 
@@ -239,7 +271,8 @@ const texte = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 export function normaliserBlocs(brut) {
   if (!Array.isArray(brut)) return []
   const blocs = []
-  for (const b of brut.slice(0, LIMITES.blocs)) {
+  // Une ligne de semaine type contient les blocs des deux modes
+  for (const b of brut.slice(0, LIMITES.blocs * MODES_SEMAINE.length)) {
     if (!b || typeof b !== 'object') continue
     const titre = texte(b.titre, LIMITES.titre)
     if (!titre) continue
@@ -252,6 +285,7 @@ export function normaliserBlocs(brut) {
       fin: minutesDepuisHeure(b.fin) === null ? '' : b.fin,
       note: texte(b.note, LIMITES.note),
       couleur: COULEURS_BLOC.some((c) => c.id === b.couleur) ? b.couleur : 'or',
+      ...(MODES_SEMAINE.some((m) => m.id === b.mode) ? { mode: b.mode } : {}),
       items: items
         .slice(0, LIMITES.itemsParBloc)
         .filter((it) => it && typeof it === 'object' && texte(it.label, LIMITES.label))

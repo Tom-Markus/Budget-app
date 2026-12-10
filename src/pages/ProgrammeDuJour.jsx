@@ -10,10 +10,15 @@
  *   bloc = moment de la journée (🌅 Morning, 06:45 → 07:30), couleur, note.
  *
  *   - Onglet « Vacances » : un programme à part, pour les jours de congé.
+ *   - Semaine type en deux versions, « Papa » et « Maman » (garde partagée) :
+ *     chaque mode a sa propre semaine ; on bascule avec le sélecteur. Le mode
+ *     est retenu sur l'appareil. Stockage : voir MODES_SEMAINE (lib/routine).
  *   - Toucher un bloc : sa fiche (horaire, note, Modifier, Supprimer).
  *   - Toucher un créneau vide : nouveau bloc à cette heure.
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
- *   - « Copier un jour » : reprendre le programme d'un jour sur un autre.
+ *   - « Copier un jour » : reprendre le programme d'un jour sur un autre,
+ *     y compris d'un mode à l'autre (Lundi · Papa → Lundi · Maman).
+ *   - Semaine d'un mode encore vide : bouton pour repartir de l'autre mode.
  *   Rien ne se coche ici : les blocs sont de simples créneaux (les habitudes
  *   à cocher sont dans l'onglet Habitudes).
  *
@@ -39,21 +44,36 @@ import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, MINUTES_JOUR, TYPES_JOUR, ajouterJours, dateDepuisISO, estTableManquante,
-  heureDepuisMinutes, heuresAffichees, joursAutour, joursDeLaSemaine, minutesDepuisHeure,
-  nouvelId, plagesBlocs, typeJourDe,
+  LIMITES, MINUTES_JOUR, MODES_SEMAINE, MODE_PAR_DEFAUT, TYPES_JOUR, ajouterJours,
+  avecBlocsDuMode, blocsDuMode, dateDepuisISO, estTableManquante, heureDepuisMinutes,
+  heuresAffichees, joursAutour, joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs,
+  typeJourDe,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
 // Ancienne clé de l'interrupteur « Je suis en vacances » : « 1 » ouvre
 // désormais directement l'onglet Vacances (même sens, rien ne se perd).
 const CLE_VUE = 'tc:routine:vacances'
+const CLE_MODE = 'tc:routine:mode'
 const DELAI_SAUVEGARDE = 700
 const JOURS_SEMAINE = TYPES_JOUR.filter((t) => t.id !== 'vacances')
 const VUES = [
   { id: 'semaine', label: 'Semaine type', Icone: CalendarDays },
   { id: 'vacances', label: 'Vacances', Icone: Palmtree },
 ]
+const labelMode = (id) => MODES_SEMAINE.find((m) => m.id === id)?.label ?? id
+
+/**
+ * Tous les programmes qu'on peut copier : chaque jour de chaque mode, puis
+ * Vacances. cle = valeur des listes « De » / « Vers ».
+ */
+const PROGRAMMES = [
+  ...MODES_SEMAINE.flatMap((m) => JOURS_SEMAINE.map((t) => ({
+    cle: `${t.id}:${m.id}`, type: t.id, mode: m.id, label: `${t.label} · ${m.label}`,
+  }))),
+  { cle: 'vacances', type: 'vacances', mode: null, label: 'Vacances' },
+]
+const programmeDe = (cle) => PROGRAMMES.find((p) => p.cle === cle)
 
 const fmtDate = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
 const fmtJourMois = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'long' })
@@ -70,6 +90,13 @@ function titrePeriode(debut, fin) {
     : `${fmtJourMois.format(d)} – ${fmtJourMois.format(f)}`
 }
 
+function lireMode() {
+  try {
+    const m = localStorage.getItem(CLE_MODE)
+    return MODES_SEMAINE.some((x) => x.id === m) ? m : MODE_PAR_DEFAUT
+  } catch { return MODE_PAR_DEFAUT }
+}
+
 function lireVue() {
   try { return localStorage.getItem(CLE_VUE) === '1' ? 'vacances' : 'semaine' } catch { return 'semaine' }
 }
@@ -82,6 +109,13 @@ function minutesMaintenant() {
 /** Copie avec un nouvel id (deux jours ne partagent jamais le même bloc). */
 function copierBloc(b) {
   return { ...b, id: nouvelId(), items: [] }
+}
+
+/** Bloc sans mode (programme Vacances). */
+function sansMode(b) {
+  const copie = { ...b }
+  delete copie.mode
+  return copie
 }
 
 /** Blocs triés par heure de début (sans heure : à la fin). */
@@ -100,6 +134,7 @@ export default function ProgrammeDuJour() {
   const [erreur, setErreur] = useState('')
   const [programme, setProgramme] = useState({}) // typeJour → blocs[]
   const [vue, setVue] = useState(lireVue) // semaine | vacances
+  const [mode, setMode] = useState(lireMode) // papa | maman (semaine type)
   const [detail, setDetail] = useState(null) // { type, date, blocId }
   const [formulaire, setFormulaire] = useState(null) // { type?, bloc?, initial?, joursInitiaux? }
   const [aSupprimer, setASupprimer] = useState(null) // { type, bloc }
@@ -178,13 +213,33 @@ export default function ProgrammeDuJour() {
     }
   }, [vider])
 
-  function changerBlocs(type, transformer) {
+  /**
+   * Modifie les blocs d'un jour. `transformer` reçoit et rend les blocs du
+   * mode visé seulement (Papa ou Maman ; Vacances n'a pas de mode) : la ligne
+   * enregistrée garde intacts les blocs de l'autre mode.
+   */
+  function changerBlocs(type, transformer, modeVise = mode) {
     setProgramme((prev) => {
-      const blocs = trier(transformer(prev[type] ?? []))
+      const tous = prev[type] ?? []
+      const blocs = type === 'vacances'
+        ? trier(transformer(tous)).map(sansMode)
+        : avecBlocsDuMode(tous, modeVise, trier(transformer(blocsDuMode(tous, modeVise))))
       attente.current.programme[type] = blocs
       return { ...prev, [type]: blocs }
     })
     planifier()
+  }
+
+  /** Blocs d'un programme de la liste PROGRAMMES (jour + mode, ou Vacances). */
+  function blocsDe(cle) {
+    const p = programmeDe(cle)
+    if (!p) return []
+    return p.mode ? blocsDuMode(programme[p.type], p.mode) : (programme[p.type] ?? [])
+  }
+
+  function choisirMode(m) {
+    setMode(m)
+    try { localStorage.setItem(CLE_MODE, m) } catch { /* stockage indisponible */ }
   }
 
   function choisirVue(v) {
@@ -207,11 +262,20 @@ export default function ProgrammeDuJour() {
       })
   ), [vue, aujourdhui, dates])
 
+  // Programme affiché : jour → blocs du mode choisi (Vacances : tels quels)
+  const programmeVu = useMemo(() => {
+    const r = {}
+    for (const t of TYPES_JOUR) {
+      r[t.id] = t.id === 'vacances' ? (programme[t.id] ?? []) : blocsDuMode(programme[t.id], mode)
+    }
+    return r
+  }, [programme, mode])
+
   const plagesParType = useMemo(() => {
     const r = {}
-    for (const t of TYPES_JOUR) r[t.id] = plagesBlocs(programme[t.id] ?? [])
+    for (const t of TYPES_JOUR) r[t.id] = plagesBlocs(programmeVu[t.id])
     return r
-  }, [programme])
+  }, [programmeVu])
 
   const heures = useMemo(
     () => heuresAffichees(colonnes.flatMap((c) => plagesParType[c.type])),
@@ -219,17 +283,23 @@ export default function ProgrammeDuJour() {
   )
 
   const typeDuJour = vue === 'vacances' ? 'vacances' : typeJourDe(aujourdhui)
-  const typesRemplis = TYPES_JOUR.filter((t) => (programme[t.id]?.length ?? 0) > 0)
-  const vide = colonnes.every((c) => (programme[c.type]?.length ?? 0) === 0)
+  const programmesRemplis = PROGRAMMES.filter((p) => blocsDe(p.cle).length > 0)
+  const vide = colonnes.every((c) => programmeVu[c.type].length === 0)
+  // Semaine du mode choisi vide, celle de l'autre mode remplie : on propose
+  // de repartir de l'autre (souvent, l'école ne change pas d'une maison à l'autre).
+  const autreMode = MODES_SEMAINE.find((m) => m.id !== mode)?.id
+  const semaineVide = JOURS_SEMAINE.every((t) => programmeVu[t.id].length === 0)
+  const autreRempli = JOURS_SEMAINE.some((t) => blocsDuMode(programme[t.id], autreMode).length > 0)
+  const suffixeMode = vue === 'vacances' ? '' : ` · ${labelMode(mode)}`
 
   // Fiche ouverte : relue dans le programme (reflète une modification)
   const cibleDetail = useMemo(() => {
     if (!detail) return null
     const plage = plagesParType[detail.type]?.find((p) => p.bloc.id === detail.blocId)
     if (plage) return plage
-    const bloc = programme[detail.type]?.find((b) => b.id === detail.blocId)
+    const bloc = programmeVu[detail.type]?.find((b) => b.id === detail.blocId)
     return bloc ? { bloc, debut: 0, fin: 0 } : null
-  }, [detail, plagesParType, programme])
+  }, [detail, plagesParType, programmeVu])
 
   // ------------------------------------------------------------ Rendu
   if (etat === 'chargement') return <Cadre><ChargementRoutine /></Cadre>
@@ -257,7 +327,7 @@ export default function ProgrammeDuJour() {
     const cibles = vue === 'vacances' ? ['vacances'] : joursChoisis
     const pleins = []
     cibles.forEach((type, i) => {
-      if ((programme[type]?.length ?? 0) >= LIMITES.blocs) { pleins.push(labelType(type)); return }
+      if (programmeVu[type].length >= LIMITES.blocs) { pleins.push(labelType(type)); return }
       changerBlocs(type, (l) => [...l, i === 0 ? bloc : copierBloc(bloc)])
     })
     if (pleins.length) {
@@ -266,11 +336,35 @@ export default function ProgrammeDuJour() {
   }
 
   function executerCopie() {
-    const { source, cible } = copie
-    changerBlocs(cible, () => (programme[source] ?? []).map(copierBloc))
+    const source = programmeDe(copie.source)
+    const cible = programmeDe(copie.cible)
+    const blocs = blocsDe(source.cle).map(copierBloc)
+    changerBlocs(cible.type, () => blocs, cible.mode ?? undefined)
     setCopie(null)
-    showToast({ type: 'succes', message: `${labelType(source)} copié sur ${labelType(cible).toLowerCase()}` })
+    showToast({ type: 'succes', message: `${source.label} copié sur ${cible.label}` })
   }
+
+  /** Semaine du mode choisi = copie de celle de l'autre mode (jour par jour). */
+  function reprendreAutreMode() {
+    for (const t of JOURS_SEMAINE) {
+      const blocs = blocsDuMode(programme[t.id], autreMode).map(copierBloc)
+      if (blocs.length) changerBlocs(t.id, () => blocs, mode)
+    }
+    showToast({ type: 'succes', message: `Semaine ${labelMode(autreMode)} copiée sur ${labelMode(mode)}` })
+  }
+
+  /** Liste déroulante des programmes (regroupés par mode). */
+  const optionsProgrammes = (liste) => [
+    ...MODES_SEMAINE.map((m) => {
+      const du = liste.filter((p) => p.mode === m.id)
+      return du.length > 0 && (
+        <optgroup key={m.id} label={m.label}>
+          {du.map((p) => <option key={p.cle} value={p.cle}>{p.label}</option>)}
+        </optgroup>
+      )
+    }),
+    ...liste.filter((p) => !p.mode).map((p) => <option key={p.cle} value={p.cle}>{p.label}</option>),
+  ]
 
   const colonneDetail = detail && colonnes.find((c) => c.type === detail.type && c.date === detail.date)
 
@@ -281,11 +375,20 @@ export default function ProgrammeDuJour() {
       {/* ── Barre d'outils ── */}
       <div className="flex flex-wrap items-center gap-2">
         <SelecteurVerre label="Programme affiché" options={VUES} valeur={vue} onChange={choisirVue} />
+        {vue === 'semaine' && (
+          <SelecteurVerre label="Semaine chez" options={MODES_SEMAINE} valeur={mode} onChange={choisirMode} />
+        )}
         <span className="flex-1" />
-        {typesRemplis.length > 0 && (
+        {programmesRemplis.length > 0 && (
           <button
             type="button"
-            onClick={() => setCopie({ source: typesRemplis[0].id, cible: '', confirmer: false })}
+            onClick={() => setCopie({
+              // Par défaut : un jour rempli de ce qui est affiché, sinon le premier rempli
+              source: (programmesRemplis.find((p) => (vue === 'vacances' ? !p.mode : p.mode === mode))
+                ?? programmesRemplis[0]).cle,
+              cible: '',
+              confirmer: false,
+            })}
             aria-expanded={!!copie}
             className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
           >
@@ -314,7 +417,7 @@ export default function ProgrammeDuJour() {
               onChange={(e) => setCopie((c) => ({ ...c, source: e.target.value, cible: c.cible === e.target.value ? '' : c.cible }))}
               className="block mt-1.5 h-11 px-3 rounded-md bg-velin-clair border border-encre/[0.12] text-encre"
             >
-              {typesRemplis.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              {optionsProgrammes(programmesRemplis)}
             </select>
           </div>
           <div>
@@ -326,9 +429,7 @@ export default function ProgrammeDuJour() {
               className="block mt-1.5 h-11 px-3 rounded-md bg-velin-clair border border-encre/[0.12] text-encre"
             >
               <option value="">choisir…</option>
-              {TYPES_JOUR.filter((t) => t.id !== copie.source).map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
+              {optionsProgrammes(PROGRAMMES.filter((p) => p.cle !== copie.source))}
             </select>
           </div>
           <div className="flex gap-2">
@@ -336,7 +437,7 @@ export default function ProgrammeDuJour() {
               type="button"
               disabled={!copie.cible}
               onClick={() => {
-                if ((programme[copie.cible]?.length ?? 0) > 0) setCopie((c) => ({ ...c, confirmer: true }))
+                if (blocsDe(copie.cible).length > 0) setCopie((c) => ({ ...c, confirmer: true }))
                 else executerCopie()
               }}
               className="h-11 px-4 rounded-full bg-nuit text-velin-clair text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
@@ -358,10 +459,20 @@ export default function ProgrammeDuJour() {
         <p className="t-body-secondaire">
           {vue === 'vacances'
             ? 'Ton programme de vacances est vide. '
-            : 'Ta semaine type est vide. '}
+            : `Ta semaine chez ${labelMode(mode).toLowerCase()} est vide. `}
           Touche un créneau de l&rsquo;agenda ou « Ajouter un bloc » pour commencer
           (ex. 🌅 Morning de 06:45 à 07:30).
         </p>
+      )}
+      {vue === 'semaine' && semaineVide && autreRempli && (
+        <button
+          type="button"
+          onClick={reprendreAutreMode}
+          className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
+        >
+          <Copy size={15} aria-hidden="true" />
+          Partir de la semaine {labelMode(autreMode)}
+        </button>
       )}
 
       {/* ── Téléphone : navigation jour par jour ── */}
@@ -395,7 +506,7 @@ export default function ProgrammeDuJour() {
       <Agenda
         colonnes={colonnes}
         onGlisser={troisJours ? (sens) => setDecalage((d) => d + sens) : null}
-        programme={programme}
+        programme={programmeVu}
         plagesParType={plagesParType}
         heures={heures}
         aujourdhui={aujourdhui}
@@ -409,7 +520,7 @@ export default function ProgrammeDuJour() {
 
       <DetailBloc
         cible={formulaire || aSupprimer ? null : cibleDetail}
-        jourLabel={colonneDetail?.long ?? labelType(detail?.type)}
+        jourLabel={`${colonneDetail?.long ?? labelType(detail?.type)}${suffixeMode}`}
         onModifier={() => {
           setFormulaire({ type: detail.type, bloc: cibleDetail.bloc })
           setDetail(null)
@@ -426,8 +537,8 @@ export default function ProgrammeDuJour() {
         bloc={formulaire?.bloc ?? null}
         initial={formulaire?.initial ?? null}
         typeLabel={formulaire?.bloc
-          ? labelType(formulaire.type)
-          : vue === 'vacances' ? 'Vacances' : 'Semaine type'}
+          ? `${labelType(formulaire.type)}${suffixeMode}`
+          : vue === 'vacances' ? 'Vacances' : `Semaine type${suffixeMode}`}
         joursChoix={vue === 'vacances' ? null : JOURS_SEMAINE}
         joursInitiaux={formulaire?.joursInitiaux ?? []}
         onFermer={() => setFormulaire(null)}
@@ -439,7 +550,7 @@ export default function ProgrammeDuJour() {
         onClose={() => setASupprimer(null)}
         title={aSupprimer ? `Supprimer « ${aSupprimer.bloc.titre} » ?` : ''}
         message={aSupprimer
-          ? `Le bloc sera retiré du programme : ${labelType(aSupprimer.type).toLowerCase()}.`
+          ? `Le bloc sera retiré du programme : ${labelType(aSupprimer.type).toLowerCase()}${suffixeMode.toLowerCase()}.`
           : ''}
         tone="destructive"
         actions={[
@@ -458,9 +569,9 @@ export default function ProgrammeDuJour() {
       <PopupConfirmation
         isOpen={!!copie?.confirmer}
         onClose={() => setCopie((c) => (c ? { ...c, confirmer: false } : c))}
-        title={copie ? `Remplacer le programme : ${labelType(copie.cible).toLowerCase()} ?` : ''}
-        message={copie
-          ? `Ses ${programme[copie.cible]?.length ?? 0} bloc(s) seront remplacés par ceux de ${labelType(copie.source).toLowerCase()}.`
+        title={copie?.confirmer ? `Remplacer le programme : ${programmeDe(copie.cible)?.label} ?` : ''}
+        message={copie?.confirmer
+          ? `Ses ${blocsDe(copie.cible).length} bloc(s) seront remplacés par ceux de ${programmeDe(copie.source)?.label}.`
           : ''}
         tone="destructive"
         actions={[

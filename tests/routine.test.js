@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, heuresAffichees,
-  normaliserBlocs, estTableManquante, dateLocaleISO,
+  normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -149,6 +149,34 @@ test('normaliserBlocs : nettoie les données douteuses', () => {
   assert.deepEqual(r[0].items, [{ id: 'i1', label: 'Douche', duree: '10 min' }])
   assert.equal(normaliserBlocs([{ titre: 'x'.repeat(500) }])[0].titre.length, 60)
   assert.equal(normaliserBlocs([{ titre: 'a', heure: '08:00', fin: '09:15' }])[0].fin, '09:15')
+})
+
+test('modes Papa / Maman : lecture, remplacement, blocs anciens = Papa', () => {
+  const ancien = { id: 'a', titre: 'École' } // créé avant les modes
+  const papa = { id: 'p', titre: 'Sport', mode: 'papa' }
+  const maman = { id: 'm', titre: 'Piano', mode: 'maman' }
+  const jour = [ancien, papa, maman]
+  assert.deepEqual(blocsDuMode(jour, 'papa').map((b) => b.id), ['a', 'p'])
+  assert.deepEqual(blocsDuMode(jour, 'maman').map((b) => b.id), ['m'])
+  assert.deepEqual(blocsDuMode(undefined, 'papa'), [])
+  // Remplacer Maman ne touche pas Papa (ni l'ancien bloc)
+  const r = avecBlocsDuMode(jour, 'maman', [{ id: 'm2', titre: 'Lecture' }])
+  assert.deepEqual(r.map((b) => b.id), ['a', 'p', 'm2'])
+  assert.equal(r[2].mode, 'maman')
+  // Remplacer Papa : l'ancien bloc sans mode est remplacé aussi, chaque bloc est marqué
+  const r2 = avecBlocsDuMode(jour, 'papa', [{ id: 'p2', titre: 'Devoirs', mode: 'maman' }])
+  assert.deepEqual(r2.map((b) => [b.id, b.mode]), [['m', 'maman'], ['p2', 'papa']])
+  assert.deepEqual(avecBlocsDuMode(jour, 'maman', []).map((b) => b.id), ['a', 'p'])
+})
+
+test('normaliserBlocs : garde le mode valide, et les blocs des deux modes', () => {
+  const r = normaliserBlocs([
+    { titre: 'a', mode: 'maman' }, { titre: 'b', mode: 'papa' }, { titre: 'c', mode: 'tonton' }, { titre: 'd' },
+  ])
+  assert.deepEqual(r.map((b) => b.mode), ['maman', 'papa', undefined, undefined])
+  assert.equal('mode' in r[3], false)
+  const plein = Array.from({ length: LIMITES.blocs * 2 }, (_, i) => ({ titre: `b${i}`, mode: i % 2 ? 'maman' : 'papa' }))
+  assert.equal(normaliserBlocs(plein).length, LIMITES.blocs * 2)
 })
 
 test('table manquante détectée', () => {

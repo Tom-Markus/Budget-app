@@ -221,7 +221,7 @@ budget-app/
 │       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone) + Vacances
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone), semaine type Papa / Maman + Vacances
 │       ├── Habitudes.jsx           /routine/habitudes         Tableau habitudes × jours de la semaine (façon Notion) + séries
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
 │       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes

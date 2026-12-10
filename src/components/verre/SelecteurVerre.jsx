@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * Sélecteur à options (« contrôle segmenté ») en verre liquide : une capsule
  * .verre-liquide, une pastille qui glisse sous l'option choisie.
- * Exemple : Routine > Programme du jour (Semaine type · Vacances).
+ * Exemple : Routine > Programme du jour (Semaine type · Vacances, puis Papa · Maman).
  *
  *   <SelecteurVerre
  *     label="Programme affiché"
