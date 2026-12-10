@@ -150,6 +150,7 @@
 
   /* --- HABITUDES (tuiles) ---------------------------------------------------- */
   --habitude-fond-fait: 18%;  /* part d'or dans le fond d'une tuile cochée */
+  --habitude-courbe-lavis: 0.30;  /* opacité du lavis or sous la courbe (graphique) */
 
   /* --- VERRE LIQUIDE (sous-onglets) --------------------------------------- */
   /* Capsule de verre clair : le fond passe au travers, flouté. Flou SEUL,
@@ -221,6 +222,7 @@
   --agenda-ligne-heure: rgba(241, 236, 224, 0.08);
   --agenda-ligne-demi:  rgba(241, 236, 224, 0.035);
   --habitude-fond-fait: 30%;  /* plus d'or en sombre, sinon la tuile paraît grise */
+  --habitude-courbe-lavis: 0.16;  /* moins d'or en sombre, sinon le lavis vire au gris-brun */
 
   /* Verre liquide — version nuit : verre fumé, arête et reflets plus discrets */
   --verre-fond:        linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.08) 100%);

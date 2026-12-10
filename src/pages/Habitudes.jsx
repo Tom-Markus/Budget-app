@@ -11,8 +11,9 @@
  *   - Sur chaque tuile : série de jours consécutifs (🔥) et 7 points pour
  *     la semaine (lundi → dimanche) du jour choisi.
  *   - Un emoji au début du nom (« 🚿 Douche froide ») s'affiche en grand.
- *   - Bouton graphique à côté du compteur : pop-up avec la part des
- *     habitudes tenues chaque jour de la semaine (GraphiqueHabitudes).
+ *   - Bouton graphique à côté du compteur : pop-up avec la courbe de la
+ *     part des habitudes tenues chaque jour, sur une semaine ou un mois
+ *     (GraphiqueHabitudes, calendrier pour choisir la période).
  *   - Mode « Modifier » : renommer, réordonner, supprimer ; ajout en bas.
  *   - Coller une liste (une habitude par ligne) dans le champ d'ajout :
  *     tout est ajouté d'un coup, sans doublons (voir nomsDepuisListe).
@@ -24,7 +25,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowDown, ArrowUp, ChartColumn, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
+  ArrowDown, ArrowUp, ChartSpline, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
@@ -34,17 +35,18 @@ import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, ajouterJours, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, nomsDepuisListe,
+  LIMITES, ajouterJours, avecPremier, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, nomsDepuisListe,
   separerEmoji, serieEnCours,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
-// Le graphique de la semaine (recharts) n'est téléchargé qu'à la première ouverture.
+// Le graphique des habitudes (recharts) n'est téléchargé qu'à la première ouverture.
 const GraphiqueHabitudes = lazy(() => import('../components/routine/GraphiqueHabitudes'))
 
 const JOURS_HISTORIQUE = 400 // ~13 mois de coches chargées (séries + semaines passées)
 
-const fmtJourLong = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtJourLongBrut = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtJourLong = { format: (date) => avecPremier(fmtJourLongBrut.format(date)) } // « 1er novembre »
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const AUCUNE = new Set()
 
@@ -288,12 +290,12 @@ export default function Habitudes() {
                     <span className="sr-only"> habitudes tenues</span>
                   </p>
                   <BoutonIcone
-                    label="Graphique de la semaine"
+                    label="Graphique des habitudes (semaine ou mois)"
                     onClick={() => setGraphiqueOuvert(true)}
                     aria-haspopup="dialog"
                     className="-my-2.5 text-encre-tertiaire hover:text-or"
                   >
-                    <ChartColumn size={17} strokeWidth={1.75} aria-hidden="true" />
+                    <ChartSpline size={17} strokeWidth={1.75} aria-hidden="true" />
                   </BoutonIcone>
                 </div>
               </div>

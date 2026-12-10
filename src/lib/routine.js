@@ -29,6 +29,14 @@ export function dateDepuisISO(iso) {
   return new Date(a, m - 1, j, 12)
 }
 
+/**
+ * « 1 novembre » → « 1er novembre » : Intl écrit le premier du mois sans
+ * « er ». Ne touche ni 11, ni 21, ni 31.
+ */
+export function avecPremier(texte) {
+  return texte.replace(/(^|\s)1(?=\s)/, '$11er')
+}
+
 /** Ajoute n jours (n peut être négatif) à une date « AAAA-MM-JJ ». */
 export function ajouterJours(iso, n) {
   const d = dateDepuisISO(iso)
@@ -145,12 +153,15 @@ function jourDeCreation(habitude) {
  * @param {Map<string, Set<string>>} coches  id → dates cochées
  * @param {string[]} jours  dates « AAAA-MM-JJ »
  * @param {string} aujourdhui
+ * @param {string|null} [premierJour]  premier jour dont les coches sont chargées
  * @returns {Array<{jour: string, faits: number, total: number, taux: number|null, aVenir: boolean}>}
  */
-export function tauxHabitudesParJour(habitudes, coches, jours, aujourdhui) {
+export function tauxHabitudesParJour(habitudes, coches, jours, aujourdhui, premierJour = null) {
   const creation = habitudes.map((h) => ({ id: h.id, depuis: jourDeCreation(h) }))
   return jours.map((jour) => {
     if (jour > aujourdhui) return { jour, faits: 0, total: 0, taux: null, aVenir: true }
+    // Avant l'historique chargé : coches inconnues, pas un 0 %.
+    if (premierJour && jour < premierJour) return { jour, faits: 0, total: 0, taux: null, aVenir: false }
     let faits = 0
     let total = 0
     for (const { id, depuis } of creation) {
@@ -160,6 +171,52 @@ export function tauxHabitudesParJour(habitudes, coches, jours, aujourdhui) {
     }
     return { jour, faits, total, taux: total ? faits / total : null, aVenir: false }
   })
+}
+
+/**
+ * Moyenne des taux journaliers (les jours sans taux sont ignorés), ou null.
+ * C'est la moyenne « par jour » : celle que trace le graphique.
+ */
+export function moyenneTaux(donnees) {
+  const taux = donnees.map((d) => d.taux).filter((t) => t !== null && t !== undefined)
+  return taux.length ? taux.reduce((s, t) => s + t, 0) / taux.length : null
+}
+
+// ----------------------------------------------------------------------------
+// Mois (graphique des habitudes, calendrier)
+// ----------------------------------------------------------------------------
+
+/** « AAAA-MM-JJ » → « AAAA-MM ». */
+export const moisDe = (iso) => iso.slice(0, 7)
+
+/** Ajoute n mois (n peut être négatif) à un mois « AAAA-MM ». */
+export function ajouterMois(mois, n) {
+  const [a, m] = mois.split('-').map(Number)
+  const total = a * 12 + (m - 1) + n
+  return `${Math.floor(total / 12)}-${p2((total % 12) + 1)}`
+}
+
+/** Toutes les dates « AAAA-MM-JJ » d'un mois « AAAA-MM ». */
+export function joursDuMois(mois) {
+  const [a, m] = mois.split('-').map(Number)
+  const nb = new Date(a, m, 0).getDate()
+  return Array.from({ length: nb }, (_, i) => `${mois}-${p2(i + 1)}`)
+}
+
+/**
+ * Grille de calendrier d'un mois : les semaines (lundi → dimanche) qui le
+ * couvrent, jours des mois voisins compris (4 à 6 semaines).
+ */
+export function grilleDuMois(mois) {
+  const jours = joursDuMois(mois)
+  const semaines = []
+  let lundi = joursDeLaSemaine(jours[0])[0]
+  const dernier = jours[jours.length - 1]
+  while (lundi <= dernier) {
+    semaines.push(joursDeLaSemaine(lundi))
+    lundi = ajouterJours(lundi, 7)
+  }
+  return semaines
 }
 
 // ----------------------------------------------------------------------------

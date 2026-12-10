@@ -8,7 +8,7 @@ import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, HEURES_JOURNEE,
   normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES, nomsDepuisListe,
-  tauxHabitudesParJour,
+  tauxHabitudesParJour, moyenneTaux, moisDe, ajouterMois, joursDuMois, grilleDuMois, avecPremier,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -232,4 +232,48 @@ test('taux par jour : aucune habitude → pas de taux (pas de division par zéro
   // Date de création illisible : l'habitude compte toujours
   const r2 = tauxHabitudesParJour([{ id: 'x', created_at: 'n’importe quoi' }], new Map(), ['2026-12-07'], '2026-12-10')
   assert.equal(r2[0].total, 1)
+})
+
+test('taux par jour : avant l’historique chargé, pas de taux (et pas un faux 0 %)', () => {
+  const r = tauxHabitudesParJour([{ id: 'a' }], new Map(), ['2026-11-29', '2026-11-30', '2026-12-01'], '2026-12-10', '2026-11-30')
+  assert.deepEqual(r.map((x) => x.taux), [null, 0, 0])
+  assert.equal(r[0].aVenir, false)
+})
+
+test('moyenneTaux : moyenne des jours renseignés, null sinon', () => {
+  assert.equal(moyenneTaux([{ taux: 1 }, { taux: 0.5 }, { taux: null }, { taux: 0 }]), 0.5)
+  assert.equal(moyenneTaux([{ taux: null }]), null)
+  assert.equal(moyenneTaux([]), null)
+})
+
+test('mois : décalage, jours, années bissextiles', () => {
+  assert.equal(moisDe('2026-12-10'), '2026-12')
+  assert.equal(ajouterMois('2026-12', 1), '2027-01')
+  assert.equal(ajouterMois('2026-01', -1), '2025-12')
+  assert.equal(ajouterMois('2026-05', -17), '2024-12')
+  assert.equal(joursDuMois('2026-02').length, 28)
+  assert.equal(joursDuMois('2028-02').length, 29)
+  assert.equal(joursDuMois('2026-12').length, 31)
+  assert.equal(joursDuMois('2026-04').at(-1), '2026-04-30')
+})
+
+test('grilleDuMois : semaines complètes du lundi au dimanche', () => {
+  const g = grilleDuMois('2026-12') // 1er décembre 2026 = mardi
+  assert.equal(g.length, 5)
+  assert.equal(g[0][0], '2026-11-30')
+  assert.equal(g[0][1], '2026-12-01')
+  assert.equal(g.at(-1).at(-1), '2027-01-03')
+  assert.ok(g.every((s) => s.length === 7))
+  assert.equal(grilleDuMois('2026-02').length, 5) // 1er février 2026 = dimanche
+  assert.equal(grilleDuMois('2021-02').length, 4) // 1er février 2021 = lundi, 28 jours
+  assert.equal(grilleDuMois('2026-08').length, 6) // 1er août 2026 = samedi, 31 jours
+})
+
+test('avecPremier : « 1er » pour le premier du mois seulement', () => {
+  assert.equal(avecPremier('dimanche 1 novembre'), 'dimanche 1er novembre')
+  assert.equal(avecPremier('1 au 7 décembre'), '1er au 7 décembre')
+  assert.equal(avecPremier('26 octobre au 1 novembre'), '26 octobre au 1er novembre')
+  assert.equal(avecPremier('11 novembre'), '11 novembre')
+  assert.equal(avecPremier('lundi 21 décembre'), 'lundi 21 décembre')
+  assert.equal(avecPremier('31 janvier'), '31 janvier')
 })
