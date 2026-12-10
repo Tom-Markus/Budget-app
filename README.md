@@ -176,7 +176,7 @@ budget-app/
 │   │   ├── exportJson.js       Génère et télécharge une sauvegarde JSON
 │   │   ├── exportPdf.js        Génère et télécharge un rapport PDF
 │   │   ├── importJson.js       Lit, valide et restaure une sauvegarde JSON
-│   │   ├── routine.js          Routine : dates locales, séries, bloc en cours (logique pure, testée)
+│   │   ├── routine.js          Routine : dates locales, séries, plages horaires de l'agenda (logique pure, testée)
 │   │   └── routineApi.js       Routine : lecture/écriture Supabase (habitudes, programme, coches)
 │   │
 │   ├── components/             Composants du design system + composants techniques
@@ -199,7 +199,8 @@ budget-app/
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
 │   │   ├── MetaballFond.jsx        Fond animé metaball (canvas WebGL)
 │   │   ├── routine/                Composants des pages Routine
-│   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc du programme
+│   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
+│   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (éléments à cocher, Modifier, Supprimer)
 │   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
 │   │   └── news/                   Composants de la page Salon & marchés
 │   │       ├── BarreMarches.jsx        Bandeau défilant cours BTC/ETH/Or/indices
@@ -215,8 +216,8 @@ budget-app/
 │       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Journée en blocs par type de jour (Lun…Dim, Vacances) + coches du jour
-│       ├── Habitudes.jsx           /routine/habitudes         Habitudes à cocher chaque jour + semaine + séries
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda de la semaine type (façon Google Agenda) + onglet Vacances
+│       ├── Habitudes.jsx           /routine/habitudes         Tableau habitudes × jours de la semaine (façon Notion) + séries
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
 │       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes
 │       └── Reglages.jsx            /reglages                  Compte + thème + stats + export/import + remise à zéro
