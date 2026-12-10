@@ -148,8 +148,17 @@ a {
   mix-blend-mode: multiply;
 }
 
-/* Verre liquide : capsule translucide floutée (sous-onglets).
-   Valeurs dans tokens.css (--verre-*), adaptées au thème sombre. */
+/* Verre liquide : capsule de verre clair (sous-onglets).
+   Valeurs dans tokens.css (--verre-*), adaptées au thème sombre.
+   ::before = arête lumineuse (liseré dégradé, découpé au masque pour ne
+   garder que le bord) ; ::after = brillance bombée du haut.
+   z-index: -1 : backdrop-filter crée un contexte d'empilement, donc ces
+   couches restent dans la capsule, au-dessus de son fond et sous le texte. */
+.verre-liquide,
+.verre-liquide-pastille {
+  isolation: isolate;
+}
+
 .verre-liquide {
   background: var(--verre-fond);
   border: 1px solid var(--verre-bord);
@@ -158,10 +167,39 @@ a {
   backdrop-filter: var(--verre-flou);
 }
 
+.verre-liquide::before,
+.verre-liquide-pastille::before {
+  content: '';
+  position: absolute;
+  inset: 0; /* dans la bordure : la capsule a overflow-x: auto, qui rognerait au-delà */
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--verre-arete);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.verre-liquide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--verre-brillance);
+  pointer-events: none;
+}
+
 .verre-liquide-pastille {
   background: var(--verre-pastille);
   border: 1px solid var(--verre-pastille-bord);
   box-shadow: var(--verre-pastille-ombre);
+}
+
+.verre-liquide-pastille::before {
+  background: var(--verre-pastille-arete);
 }
 
 /* Navigateur sans backdrop-filter : verre dépoli opaque, texte lisible */
@@ -176,6 +214,7 @@ a {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .verre-liquide::after { display: none; }
 }
 
 /* Scrollbar invisible — utilisé sur la barre marchés */
