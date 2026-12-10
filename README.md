@@ -161,7 +161,8 @@ budget-app/
 │   │   ├── useToast.js         Déclenche une notification depuis n'importe où
 │   │   ├── useTheme.js         Lit et bascule le thème clair/sombre
 │   │   ├── useApp.js           Accès à l'état global de l'application
-│   │   └── useAujourdhui.js    Date du jour qui se met à jour après minuit
+│   │   ├── useAujourdhui.js    Date du jour qui se met à jour après minuit
+│   │   └── useIsDesktop.js     true à partir de 768 px (seuil md: de Tailwind)
 │   │
 │   ├── lib/
 │   │   ├── supabase.js         Client Supabase unique (configuré pour toute l'app)
@@ -182,6 +183,9 @@ budget-app/
 │   ├── components/             Composants du design system + composants techniques
 │   │   ├── Navbar.jsx              Catégories (haut PC / bas mobile) + engrenage Réglages
 │   │   ├── SousOnglets.jsx         Sous-onglets « verre liquide » (si plus d'une page)
+│   │   ├── verre/                  Verre liquide réutilisable (guide : docs/verre-liquide.md)
+│   │   │   ├── SelecteurVerre.jsx      Sélecteur à options en verre (ex. Semaine type · Vacances)
+│   │   │   └── PastilleVerre.jsx       Pastille animée de l'option active
 │   │   ├── EcranConnexion.jsx      Écran de connexion Google
 │   │   ├── GrandeEnveloppe.jsx     Enveloppe « Patrimoine » + ligne « à répartir »
 │   │   ├── PetiteEnveloppe.jsx     Enveloppe normale + ses sous-catégories (avec DnD)
@@ -197,7 +201,7 @@ budget-app/
 │   │   ├── AuthGate.jsx            Affiche l'écran de connexion OU l'application
 │   │   ├── Layout.jsx              Navbar + sous-onglets + zone de page (relie au routeur)
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
-│   │   ├── MetaballFond.jsx        Fond animé metaball (canvas WebGL)
+│   │   ├── MetaballFond.jsx        Fond animé « or liquide » (bulles + filtre SVG, scène isolée)
 │   │   ├── routine/                Composants des pages Routine
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
 │   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (éléments à cocher, Modifier, Supprimer)
@@ -216,12 +220,16 @@ budget-app/
 │       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda de la semaine type (façon Google Agenda) + onglet Vacances
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone) + Vacances
 │       ├── Habitudes.jsx           /routine/habitudes         Tableau habitudes × jours de la semaine (façon Notion) + séries
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
 │       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes
 │       └── Reglages.jsx            /reglages                  Compte + thème + stats + export/import + remise à zéro
 │
+├── docs/
+│   └── verre-liquide.md        Guide du verre liquide + règles anti-bug
+│
+├── AGENTS.md                   Consignes pour les assistants IA (CLAUDE.md l'importe)
 ├── .env.example                Modèle des variables d'environnement
 ├── .gitignore                  Fichiers exclus de Git (dont .env.local)
 ├── index.html                  Page HTML racine
@@ -407,6 +415,11 @@ pour cette étape :
 
 La route, la barre de sous-onglets en verre liquide (qui apparaît dès qu'il
 y a 2 pages) et la mémoire du dernier onglet suivent automatiquement.
+
+### Ajouter du verre liquide ailleurs
+
+Lire d'abord `docs/verre-liquide.md` (recettes + règles anti-bug). Pour un
+sélecteur à options, `<SelecteurVerre>` suffit (`src/components/verre/`).
 
 ---
 
