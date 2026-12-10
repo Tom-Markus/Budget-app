@@ -2,9 +2,9 @@
  * src/components/routine/Agenda.jsx — grille de l'agenda (Programme du jour)
  * ----------------------------------------------------------------------------
  * Grille heures × jours façon Google Agenda :
- *   - en-tête des jours COLLANT (reste sous la capsule des sous-onglets
- *     pendant le défilement), jour du jour en pastille or, avancement
- *     « 3/9 » des jours passés et du jour même ;
+ *   - en-tête des jours en haut de la grille (il défile avec elle, il ne
+ *     reste pas collé en haut de l'écran), jour du jour en pastille or,
+ *     avancement « 3/9 » des jours passés et du jour même ;
  *   - lignes d'heure + demi-heure plus discrète ; heure actuelle en rouge
  *     (ligne + étiquette dans la gouttière) ;
  *   - blocs : fond plein teinté de leur couleur (sans liseré), titre en haut
@@ -20,7 +20,7 @@
  * Couleurs : jetons --bloc-* et --agenda-* (tokens.css), clair et sombre.
  *
  * Ordre d'empilement (sous la capsule des sous-onglets, z-10) :
- *   blocs 1–4 < bloc survolé 5 < ligne « maintenant » 6 < en-tête 7.
+ *   blocs 1–4 < bloc survolé 5 < ligne « maintenant » 6.
  * ----------------------------------------------------------------------------
  */
 import { useMemo, useRef } from 'react'
@@ -32,10 +32,6 @@ import {
 
 const h = (minutes) => heureDepuisMinutes(minutes).replace(':', 'h')
 const finTexte = (fin) => (fin >= MINUTES_JOUR ? '24h00' : h(fin))
-
-// En-tête collant : juste sous la capsule des sous-onglets (collée à
-// 10 px du haut + pt-4 / md:pt-6 + 52 px de capsule), + 6 px d'air.
-const HAUT_ENTETE = 'top-[calc(env(safe-area-inset-top,0px)+84px)] md:top-[calc(env(safe-area-inset-top,0px)+92px)]'
 
 /**
  * @param {object}   props
@@ -97,9 +93,9 @@ export default function Agenda({
       aria-label="Agenda"
       {...glisser}
     >
-      {/* ── En-tête des jours (collant) ── */}
+      {/* ── En-tête des jours (défile avec la grille) ── */}
       <div
-        className={`sticky ${HAUT_ENTETE} z-[7] grid bg-velin-clair rounded-t-[var(--radius-lg)] border-b border-solid border-[color:var(--agenda-ligne-heure)] px-1.5 md:px-3`}
+        className="grid bg-velin-clair rounded-t-[var(--radius-lg)] border-b border-solid border-[color:var(--agenda-ligne-heure)] px-1.5 md:px-3"
         style={gabarit}
       >
         <span aria-hidden="true" />

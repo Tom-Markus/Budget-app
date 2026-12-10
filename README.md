@@ -203,7 +203,7 @@ budget-app/
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
 │   │   ├── MetaballFond.jsx        Fond animé « or liquide » (bulles + filtre SVG, scène isolée)
 │   │   ├── routine/                Composants des pages Routine
-│   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête collant, heures, blocs en cascade, heure actuelle
+│   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête des jours, heures, blocs en cascade, heure actuelle
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
 │   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (éléments à cocher, Modifier, Supprimer)
 │   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
