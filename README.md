@@ -100,6 +100,7 @@ des numéros. Chaque migration ne se lance qu'une seule fois (sauf mention
 | `006_savings.sql` | Comptes épargne : type `savings`, mouvements `savings_add`/`savings_withdraw`, colonnes de récurrence |
 | `007_hardening.sql` | Garde-fous d'intégrité : anti-cycle `parent_id`, cohérence type de mouvement/enveloppe (idempotent) |
 | `008_sport_sync.sql` | Sport : coches de séance synchronisées (`sport_checks`) + exercices ajoutés (`sport_extra_exos`) |
+| `011_routine.sql` | Routine : habitudes + coches par jour, programme par type de jour (Lun…Dim, Vacances) + coches du jour, RLS (idempotent) |
 
 ### Tables principales
 
@@ -159,7 +160,8 @@ budget-app/
 │   │   ├── useAuth.js          Accès au contexte d'authentification
 │   │   ├── useToast.js         Déclenche une notification depuis n'importe où
 │   │   ├── useTheme.js         Lit et bascule le thème clair/sombre
-│   │   └── useApp.js           Accès à l'état global de l'application
+│   │   ├── useApp.js           Accès à l'état global de l'application
+│   │   └── useAujourdhui.js    Date du jour qui se met à jour après minuit
 │   │
 │   ├── lib/
 │   │   ├── supabase.js         Client Supabase unique (configuré pour toute l'app)
@@ -173,12 +175,13 @@ budget-app/
 │   │   ├── repartitionNews.js  Un article présent dans deux colonnes n'est affiché qu'une fois
 │   │   ├── exportJson.js       Génère et télécharge une sauvegarde JSON
 │   │   ├── exportPdf.js        Génère et télécharge un rapport PDF
-│   │   └── importJson.js       Lit, valide et restaure une sauvegarde JSON
+│   │   ├── importJson.js       Lit, valide et restaure une sauvegarde JSON
+│   │   ├── routine.js          Routine : dates locales, séries, bloc en cours (logique pure, testée)
+│   │   └── routineApi.js       Routine : lecture/écriture Supabase (habitudes, programme, coches)
 │   │
 │   ├── components/             Composants du design system + composants techniques
 │   │   ├── Navbar.jsx              Catégories (haut PC / bas mobile) + engrenage Réglages
 │   │   ├── SousOnglets.jsx         Sous-onglets « verre liquide » (si plus d'une page)
-│   │   ├── PageBientot.jsx         Page d'attente « Bientôt disponible »
 │   │   ├── EcranConnexion.jsx      Écran de connexion Google
 │   │   ├── GrandeEnveloppe.jsx     Enveloppe « Patrimoine » + ligne « à répartir »
 │   │   ├── PetiteEnveloppe.jsx     Enveloppe normale + ses sous-catégories (avec DnD)
@@ -195,6 +198,9 @@ budget-app/
 │   │   ├── Layout.jsx              Navbar + sous-onglets + zone de page (relie au routeur)
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
 │   │   ├── MetaballFond.jsx        Fond animé metaball (canvas WebGL)
+│   │   ├── routine/                Composants des pages Routine
+│   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc du programme
+│   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
 │   │   └── news/                   Composants de la page Salon & marchés
 │   │       ├── BarreMarches.jsx        Bandeau défilant cours BTC/ETH/Or/indices
 │   │       ├── ColonneNews.jsx         Colonne d'actualités RSS + favoris
@@ -209,8 +215,8 @@ budget-app/
 │       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Bientôt disponible
-│       ├── Habitudes.jsx           /routine/habitudes         Bientôt disponible
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Journée en blocs par type de jour (Lun…Dim, Vacances) + coches du jour
+│       ├── Habitudes.jsx           /routine/habitudes         Habitudes à cocher chaque jour + semaine + séries
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
 │       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes
 │       └── Reglages.jsx            /reglages                  Compte + thème + stats + export/import + remise à zéro
