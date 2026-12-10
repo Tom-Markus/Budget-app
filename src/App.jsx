@@ -22,7 +22,7 @@ import { AppProvider } from './contexts/AppContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import AuthGate from './components/AuthGate'
 import Layout from './components/Layout'
-import Accueil from './pages/Accueil'
+import Enveloppes from './pages/Enveloppes'
 import { lazy } from 'react'
 
 // Code-splitting : seules les pages visitées sont téléchargées (l'Accueil,
@@ -43,7 +43,7 @@ export default function App() {
             <AppProvider>
               <Routes>
                 <Route element={<Layout />}>
-                  <Route path="/" element={<Accueil />} />
+                  <Route path="/" element={<Enveloppes />} />
                   <Route path="/graphes-dettes" element={<GraphesEtDettes />} />
                   <Route path="/news" element={<News />} />
                   <Route path="/investments" element={<Investments />} />

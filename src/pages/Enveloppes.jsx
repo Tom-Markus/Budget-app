@@ -1,5 +1,5 @@
 /**
- * src/pages/Accueil.jsx — version Bloc G
+ * src/pages/Enveloppes.jsx — version Bloc G (ex-Accueil.jsx, devenue Money > Enveloppes)
  * ----------------------------------------------------------------------------
  * Bloc F-bis + drag & drop des enveloppes racines (dnd-kit) et indicateur
  * de synchronisation (SyncingDot) sur Patrimoine et chaque enveloppe.
@@ -116,7 +116,7 @@ function useIsDesktop() {
   return isDesktop
 }
 
-export default function Accueil() {
+export default function Enveloppes() {
   const isDesktop = useIsDesktop()
   const { user } = useAuth()
   const {
