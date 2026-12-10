@@ -34,7 +34,7 @@ export default function MiniCourbe({ points, largeur = 64, hauteur = 26 }) {
 
   return (
     <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} aria-hidden="true" className="overflow-visible">
-      <line x1={marge} x2={largeur - marge} y1={hauteur - marge} y2={hauteur - marge} stroke="var(--border-moyen)" strokeWidth={1} />
+      <line x1={marge} x2={largeur - marge} y1={hauteur - marge} y2={hauteur - marge} stroke="var(--border-doux)" strokeWidth={1} />
       {segments.filter((s) => s.length > 1).map((seg) => (
         <g key={seg[0][0]}>
           <path d={aire(seg)} fill="var(--or)" opacity={0.14} />

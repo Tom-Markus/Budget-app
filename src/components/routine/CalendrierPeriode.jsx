@@ -197,7 +197,11 @@ function GrilleMois({ an, setAn, valeur, onChoisir, moisCourant, moisMin, habitu
             >
               <span className={`text-sm capitalize ${m === moisCourant ? 'font-semibold text-encre' : 'font-medium'}`}>{nom}</span>
               {/* Moyenne du mois en mini-barre (le chiffre est dans le nom accessible et l'info-bulle) */}
-              <span className="mt-1.5 w-9 h-1 rounded-full overflow-hidden" style={{ background: 'var(--fond-leger)' }} aria-hidden="true">
+              <span
+                className="mt-1.5 w-9 h-1 rounded-full overflow-hidden"
+                style={{ background: moy === null ? 'transparent' : 'var(--fond-leger)' }}
+                aria-hidden="true"
+              >
                 {moy !== null && (
                   <span className="block h-full rounded-full bg-or" style={{ width: `${Math.max(6, Math.round(moy * 100))}%` }} />
                 )}

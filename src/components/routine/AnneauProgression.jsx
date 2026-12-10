@@ -3,7 +3,8 @@
  * ----------------------------------------------------------------------------
  * Anneau doré qui se remplit selon un taux (0 → 1), le pourcentage au
  * centre. Graphique des habitudes : la moyenne de la période d'un coup d'œil.
- * Le remplissage s'anime (sauf « Réduire les animations », via MotionConfig).
+ * Il se remplit depuis zéro à l'apparition, puis glisse d'une valeur à
+ * l'autre (sauf « Réduire les animations », via MotionConfig).
  * ----------------------------------------------------------------------------
  */
 import { motion } from 'framer-motion'
@@ -26,7 +27,7 @@ export default function AnneauProgression({ valeur, taille = 104, epaisseur = 10
             stroke="var(--or)"
             strokeWidth={epaisseur}
             strokeLinecap="round"
-            initial={false}
+            initial={{ pathLength: 0 }}
             animate={{ pathLength: v }}
             transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
           />

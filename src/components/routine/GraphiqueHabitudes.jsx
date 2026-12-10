@@ -8,8 +8,9 @@
  *   - Période au centre, entre les flèches ‹ › : « Cette semaine », « Le mois
  *     dernier »… Toucher la période ouvre un calendrier (CalendrierPeriode).
  *   - Anneau doré : moyenne de la période (moyenne des jours).
- *     Pastilles : progrès par rapport à la période précédente (flèche verte
- *     ou rouge), meilleur jour (trophée), jours à 100 % (étincelles).
+ *     Trois statistiques, toujours présentes (mise en page stable) :
+ *     progrès par rapport à la période précédente (flèche verte ou rouge),
+ *     meilleur jour (trophée), jours à 100 % (étincelles).
  *   - Courbe dorée de la part des habitudes tenues chaque jour, trait fin
  *     de la moyenne (« moy. » à droite), halo sur aujourd'hui.
  *     Semaine : un mini-anneau sous chaque jour. Mois : numéros des jours.
@@ -170,6 +171,8 @@ export default function GraphiqueHabitudes({
       : joursDuMois(ajouterMois(mois, -1))
     return moyenneTaux(tauxHabitudesParJour(habitudes, coches, joursAvant, aujourdhui, jourMin))
   }, [mode, lundi, mois, habitudes, coches, aujourdhui, jourMin])
+  // Pas de « meilleur jour » si tous les jours sont à 0 %
+  const meilleurJour = resume.meilleur && resume.meilleur.taux > 0 ? resume.meilleur : null
   const ecart = resume.moyenne !== null && moyennePrecedente !== null
     ? Math.round(resume.moyenne * 100) - Math.round(moyennePrecedente * 100)
     : null
@@ -313,50 +316,39 @@ export default function GraphiqueHabitudes({
               </AnimatePresence>
             </div>
 
-            {/* ── Anneau de la moyenne + pastilles ── */}
-            <div className="mt-4 flex items-center gap-4 md:gap-6 px-1">
+            {/* ── Anneau de la moyenne + trois statistiques (toujours les mêmes, pour une mise en page stable) ── */}
+            <div className="mt-4 flex items-center gap-5 px-1 md:justify-center md:gap-12">
               <AnneauProgression valeur={resume.moyenne} />
-              {resume.moyenne === null ? (
-                <p className="t-body-secondaire text-sm">Pas encore de coche sur cette période.</p>
-              ) : (
-                <ul className="flex flex-col items-start gap-1.5 min-w-0 md:flex-row md:flex-wrap md:items-center md:gap-2">
-                  {ecart !== null && (
-                    <Pastille
-                      Icone={ecart > 0 ? TrendingUp : ecart < 0 ? TrendingDown : Minus}
-                      couleur={ecart > 0 ? 'var(--vert)' : ecart < 0 ? 'var(--rouge)' : 'var(--encre-tertiaire)'}
-                      fond={ecart > 0 ? 'var(--vert)' : ecart < 0 ? 'var(--rouge)' : 'var(--encre)'}
-                      label={ecart === 0
-                        ? `Stable par rapport ${mode === 'semaine' ? 'à la semaine' : 'au mois'} précédent${mode === 'semaine' ? 'e' : ''}`
-                        : `${Math.abs(ecart)} points ${ecart > 0 ? 'de plus' : 'de moins'} qu${mode === 'semaine' ? '’à la semaine précédente' : '’au mois précédent'}`}
-                    >
-                      <span className="font-semibold tabular-nums">{ecart > 0 ? '+' : ecart < 0 ? '−' : '±'}{Math.abs(ecart)}{'\u00A0'}pts</span>
-                      <span className="text-encre-tertiaire">vs {mode === 'semaine' ? 'sem.' : 'mois'} préc.</span>
-                    </Pastille>
-                  )}
-                  {resume.meilleur && resume.joursSuivis > 1 && (
-                    <Pastille
-                      Icone={Trophy}
-                      couleur="var(--or)"
-                      fond="var(--or)"
-                      label={`Meilleur jour : ${fmtJourLong.format(dateDepuisISO(resume.meilleur.jour))}, ${pourcent(resume.meilleur.taux)}`}
-                    >
-                      <span className="font-semibold">{fmtJourAbrege.format(dateDepuisISO(resume.meilleur.jour)).replace('.', '')}</span>
-                      <span className="text-encre-secondaire tabular-nums">{pourcent(resume.meilleur.taux)}</span>
-                    </Pastille>
-                  )}
-                  {resume.joursParfaits > 0 && (
-                    <Pastille
-                      Icone={Sparkles}
-                      couleur="var(--or)"
-                      fond="var(--or)"
-                      label={`${resume.joursParfaits} jour${resume.joursParfaits > 1 ? 's' : ''} à 100 %`}
-                    >
-                      <span className="font-semibold tabular-nums">{resume.joursParfaits}</span>
-                      <span className="text-encre-secondaire">jour{resume.joursParfaits > 1 ? 's' : ''} à 100{'\u00A0'}%</span>
-                    </Pastille>
-                  )}
-                </ul>
-              )}
+              <dl className="flex-1 md:flex-none min-w-0 grid gap-3">
+                <Statistique
+                  Icone={ecart === null ? Minus : ecart > 0 ? TrendingUp : ecart < 0 ? TrendingDown : Minus}
+                  teinte={ecart > 0 ? 'var(--vert)' : ecart < 0 ? 'var(--rouge)' : 'var(--encre-tertiaire)'}
+                  valeur={ecart === null ? '—' : ecart === 0 ? 'Stable' : `${ecart > 0 ? '+' : '−'}${Math.abs(ecart)}\u00A0pts`}
+                  legende={`vs ${mode === 'semaine' ? 'semaine' : 'mois'} préc.`}
+                  label={ecart === null
+                    ? undefined
+                    : ecart === 0
+                      ? `Stable par rapport ${mode === 'semaine' ? 'à la semaine précédente' : 'au mois précédent'}`
+                      : `${Math.abs(ecart)} points ${ecart > 0 ? 'de plus' : 'de moins'} qu${mode === 'semaine' ? '’à la semaine précédente' : '’au mois précédent'}`}
+                />
+                <Statistique
+                  Icone={Trophy}
+                  teinte="var(--or)"
+                  valeur={meilleurJour
+                    ? `${majuscule(fmtJourAbrege.format(dateDepuisISO(meilleurJour.jour)).replace('.', ''))} · ${pourcent(meilleurJour.taux)}`
+                    : '—'}
+                  legende="Meilleur jour"
+                  label={meilleurJour
+                    ? `Meilleur jour : ${fmtJourLong.format(dateDepuisISO(meilleurJour.jour))}, ${pourcent(meilleurJour.taux)}`
+                    : undefined}
+                />
+                <Statistique
+                  Icone={Sparkles}
+                  teinte="var(--or)"
+                  valeur={resume.moyenne === null ? '—' : String(resume.joursParfaits)}
+                  legende={`jour${resume.joursParfaits > 1 ? 's' : ''} à 100\u00A0%`}
+                />
+              </dl>
             </div>
 
             {/* ── Courbe ── */}
@@ -411,18 +403,27 @@ function BoutonFleche({ label, children, ...props }) {
   )
 }
 
-/** Pastille : icône colorée + texte (toujours aux couleurs du texte). */
-function Pastille({ Icone, couleur, fond, label, children }) {
+/**
+ * Une statistique : pastille ronde teintée avec l'icône (la seule touche de
+ * couleur), la valeur en gras, la légende en petit. Texte aux couleurs du texte.
+ */
+function Statistique({ Icone, teinte, valeur, legende, label }) {
   return (
-    <li
-      className="inline-flex items-center gap-1.5 h-8 pl-2 pr-3 rounded-full text-[13px] text-encre whitespace-nowrap"
-      style={{ background: `color-mix(in srgb, ${fond} 10%, transparent)` }}
-      title={label}
-    >
-      <Icone size={15} strokeWidth={2} style={{ color: couleur }} aria-hidden="true" className="shrink-0" />
-      <span className="sr-only">{label}</span>
-      <span className="inline-flex items-baseline gap-1.5" aria-hidden="true">{children}</span>
-    </li>
+    <div className="flex items-center gap-2.5 min-w-0" title={label}>
+      <span
+        className="grid place-items-center w-8 h-8 shrink-0 rounded-full"
+        style={{ background: `color-mix(in srgb, ${teinte} 13%, transparent)` }}
+        aria-hidden="true"
+      >
+        <Icone size={16} strokeWidth={2} style={{ color: teinte }} />
+      </span>
+      <div className="flex flex-col-reverse min-w-0">
+        <dt className="t-meta truncate">{legende}</dt>
+        <dd className="text-[15px] font-semibold leading-tight text-encre tabular-nums truncate">
+          {label ? <><span aria-hidden="true">{valeur}</span><span className="sr-only">{label}</span></> : valeur}
+        </dd>
+      </div>
+    </div>
   )
 }
 
@@ -447,7 +448,7 @@ function Courbe({ donnees, mode, moyenne, aujourdhui, animer }) {
   return (
     <div className="mt-3 h-60 md:h-64 -mx-1" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={donnees} margin={{ top: 14, right: 44, bottom: 0, left: 0 }}>
+        <AreaChart data={donnees} margin={{ top: 14, right: 30, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={idDegrade} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--or)" style={{ stopOpacity: 'var(--habitude-courbe-lavis)' }} />
@@ -480,7 +481,7 @@ function Courbe({ donnees, mode, moyenne, aujourdhui, animer }) {
               stroke="var(--encre-tertiaire)"
               strokeOpacity={0.75}
               strokeWidth={1}
-              label={<EtiquetteMoyenne moyenne={moyenne} />}
+              label={<EtiquetteMoyenne />}
             />
           )}
           <Tooltip
@@ -522,17 +523,12 @@ function Point({ cx, cy, index, payload, mode, dernierIndex, aujourdhui }) {
   )
 }
 
-/** Étiquette du trait de moyenne, dans la marge de droite. */
-function EtiquetteMoyenne({ viewBox, moyenne }) {
+/** Étiquette du trait de moyenne, dans la marge de droite (le chiffre est déjà dans l'anneau). */
+function EtiquetteMoyenne({ viewBox }) {
   if (!viewBox) return null
-  const x = viewBox.x + viewBox.width + 6
-  const y = viewBox.y
   return (
-    <text x={x} y={y} fill="var(--encre-tertiaire)" fontSize={10} fontFamily="var(--font-sans)">
-      <tspan x={x} dy={-3}>moy.</tspan>
-      <tspan x={x} dy={12} fontWeight={600} fill="var(--encre-secondaire)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {pourcent(moyenne)}
-      </tspan>
+    <text x={viewBox.x + viewBox.width + 6} y={viewBox.y} dy={3.5} fill="var(--encre-tertiaire)" fontSize={10} fontFamily="var(--font-sans)">
+      moy.
     </text>
   )
 }
