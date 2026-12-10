@@ -148,6 +148,9 @@
   --agenda-ligne-heure: rgba(31, 24, 16, 0.08);
   --agenda-ligne-demi:  rgba(31, 24, 16, 0.035);
 
+  /* --- HABITUDES (tuiles) ---------------------------------------------------- */
+  --habitude-fond-fait: 18%;  /* part d'or dans le fond d'une tuile cochée */
+
   /* --- VERRE LIQUIDE (sous-onglets) --------------------------------------- */
   /* Capsule de verre clair : le fond passe au travers, flouté. Flou SEUL,
      sans saturate()/brightness() : Chrome ne les applique que par moments
@@ -217,6 +220,7 @@
   --agenda-texte-secondaire: #CFC7B9;  /* plus clair : fonds de bloc plus soutenus */
   --agenda-ligne-heure: rgba(241, 236, 224, 0.08);
   --agenda-ligne-demi:  rgba(241, 236, 224, 0.035);
+  --habitude-fond-fait: 30%;  /* plus d'or en sombre, sinon la tuile paraît grise */
 
   /* Verre liquide — version nuit : verre fumé, arête et reflets plus discrets */
   --verre-fond:        linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.08) 100%);
