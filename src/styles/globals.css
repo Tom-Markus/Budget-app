@@ -240,6 +240,11 @@ a {
   --velin-clair: #EDE8DC;
 }
 
+/* Même logique pour les boutons principaux bordeaux (Enregistrer, Ajouter…). */
+[data-theme="dark"] .bg-bordeaux {
+  --velin-clair: #EDE8DC;
+}
+
 /* ── Bordures Tailwind arbitrary values — rgba(31,24,16,X) → rgba encre claire ─ */
 [data-theme="dark"] .border-\[rgba\(31\,24\,16\,0\.06\)\]  { border-color: var(--border-fin);   }
 [data-theme="dark"] .border-\[rgba\(31\,24\,16\,0\.07\)\]  { border-color: var(--border-fin);   }
