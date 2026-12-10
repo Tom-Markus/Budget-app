@@ -8,6 +8,9 @@
  *     (ligne + étiquette dans la gouttière) ;
  *   - blocs : fond plein teinté de leur couleur (sans liseré), titre en haut
  *     (coupé par « … » si trop long), horaire dès 45 min, note dès 2 h ;
+ *     moins de 30 min : une seule ligne serrée. Un bloc très court garde une
+ *     hauteur lisible seulement s'il a la place : il ne déborde jamais sur
+ *     le bloc qui le suit (sinon « Douche… » disparaît sous « Repos ») ;
  *   - blocs qui se chevauchent : en cascade (le suivant recouvre en partie
  *     le précédent, fin contour clair entre les deux), comme Google Agenda.
  *   - bloc en cours : légère ombre (pas de contour) ; la ligne rouge de
@@ -233,6 +236,8 @@ function Colonne({ colonne, plages, heures, aujourdhui, maintenant, onOuvrir, on
           <Bloc
             key={plage.bloc.id}
             plage={plage}
+            // Minutes libres avant le bloc suivant (disposees est trié par début)
+            espace={(disposees.find((p) => p.debut > plage.debut)?.debut ?? MINUTES_JOUR) - plage.debut}
             heures={heures}
             enCours={plage.bloc.id === enCoursId}
             onOuvrir={onOuvrir}
@@ -253,7 +258,7 @@ function Colonne({ colonne, plages, heures, aujourdhui, maintenant, onOuvrir, on
   )
 }
 
-function Bloc({ plage, heures, enCours, onOuvrir }) {
+function Bloc({ plage, espace, heures, enCours, onOuvrir }) {
   const { bloc, debut, fin, colonne: col, colonnes } = plage
   const couleur = couleurBloc(bloc.couleur)
   const duree = fin - debut
@@ -270,6 +275,7 @@ function Bloc({ plage, heures, enCours, onOuvrir }) {
 
   // Ce qui tient dans la hauteur (heure = 48 px téléphone, 56 px PC)
   const avecHoraire = duree >= 45
+  const court = duree < 30
   const avecNote = !!bloc.note && duree >= 120 && !chevauche
 
   return (
@@ -282,20 +288,22 @@ function Bloc({ plage, heures, enCours, onOuvrir }) {
           enCours ? 'en cours' : '',
         ].filter(Boolean).join(', ')}
         aria-current={enCours ? 'time' : undefined}
-        className={`absolute flex flex-col justify-start text-left overflow-hidden
-          rounded-md ${chevauche ? 'px-1' : 'px-1.5'} md:px-2 py-[3px] md:py-1
+        className={`absolute flex flex-col text-left overflow-hidden
+          rounded-md ${chevauche ? 'px-1' : 'px-1.5'} md:px-2 ${court ? 'justify-center py-0' : 'justify-start py-[3px] md:py-1'}
           transition-shadow duration-200 hover:shadow-md hover:!z-[5] focus-visible:!z-[5]
           ${enCours ? 'shadow-md' : ''} ${chevauche ? 'ring-1 ring-velin-clair' : ''}`}
         style={{
           top: `calc(var(--h) * ${(debut / 60) - heures.debut} + 1px)`,
-          height: `max(1.25rem, calc(var(--h) * ${duree / 60} - 2px))`,
+          // Hauteur réelle ; au moins 1,25 rem si la place libre le permet
+          height: `max(calc(var(--h) * ${duree / 60} - 2px), min(1.25rem, calc(var(--h) * ${espace / 60} - 2px)))`,
           left: `calc(${gauche}% + 2px)`,
           width: `calc(${largeur}% - 4px)`,
           zIndex: z,
           background: `color-mix(in srgb, ${couleur} var(--agenda-fond-bloc), var(--velin-clair))`,
         }}
       >
-        <span className="block w-full min-w-0 truncate text-[11px] md:text-xs font-semibold leading-tight text-encre">
+        <span className={`block w-full min-w-0 truncate font-semibold text-encre
+          ${court ? 'text-[10px] md:text-[11px] leading-none' : 'text-[11px] md:text-xs leading-tight'}`}>
           {/* Bloc en cascade sur téléphone : pas d'emoji, place au titre */}
           {bloc.emoji && (
             <span className={`mr-1 ${chevauche ? 'hidden md:inline' : ''}`} aria-hidden="true">{bloc.emoji}</span>
