@@ -132,17 +132,19 @@
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
-  /* Couleurs des blocs : une teinte d'accent par couleur (liseré, pastilles
-     du formulaire) ; le fond du bloc en est un mélange léger avec le vélin
-     (--agenda-fond-bloc %). Accents plus clairs en thème sombre. */
+  /* Couleurs des blocs : une teinte d'accent par couleur (pastilles du
+     formulaire, coche ✓) ; le fond du bloc en est un mélange avec le vélin
+     (--agenda-fond-bloc %). Accents plus clairs en thème sombre.
+     Contraste vérifié : texte secondaire ≥ 4,5:1 sur chaque fond. */
   --bloc-or:       #B8954A;
   --bloc-bleu:     #2F5B9A;
   --bloc-vert:     #0E8F63;
   --bloc-bordeaux: #9E3442;
   --bloc-violet:   #7B45B8;
   --bloc-gris:     #6E675E;
-  --agenda-fond-bloc:   14%;  /* part de l'accent dans le fond d'un bloc */
-  --agenda-fond-fait:   7%;   /* … d'un bloc dont tout est coché */
+  --agenda-fond-bloc:   28%;  /* part de l'accent dans le fond d'un bloc */
+  --agenda-fond-fait:   14%;  /* … d'un bloc dont tout est coché */
+  --agenda-texte-secondaire: #5C5147;  /* horaire, avancement dans un bloc */
   --agenda-ligne-heure: rgba(31, 24, 16, 0.08);
   --agenda-ligne-demi:  rgba(31, 24, 16, 0.035);
 
@@ -211,8 +213,9 @@
   --bloc-bordeaux: #D0606F;
   --bloc-violet:   #A57BE0;
   --bloc-gris:     #A39B90;
-  --agenda-fond-bloc:   20%;
-  --agenda-fond-fait:   9%;
+  --agenda-fond-bloc:   32%;
+  --agenda-fond-fait:   16%;
+  --agenda-texte-secondaire: #CFC7B9;  /* plus clair : fonds de bloc plus soutenus */
   --agenda-ligne-heure: rgba(241, 236, 224, 0.08);
   --agenda-ligne-demi:  rgba(241, 236, 224, 0.035);
 

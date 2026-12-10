@@ -7,11 +7,13 @@
  *     « 3/9 » des jours passés et du jour même ;
  *   - lignes d'heure + demi-heure plus discrète ; heure actuelle en rouge
  *     (ligne + étiquette dans la gouttière) ;
- *   - blocs : fond teinté de leur couleur, liseré à gauche, titre en haut
+ *   - blocs : fond plein teinté de leur couleur (sans liseré), titre en haut
  *     (coupé par « … » si trop long), horaire dès 45 min, note dès 2 h,
  *     avancement ou coche ✓ en haut à droite ;
  *   - blocs qui se chevauchent : en cascade (le suivant recouvre en partie
- *     le précédent, liseré clair entre les deux), comme Google Agenda.
+ *     le précédent, fin contour clair entre les deux), comme Google Agenda.
+ *   - bloc en cours : légère ombre (pas de contour) ; la ligne rouge de
+ *     l'heure actuelle suffit à le repérer.
  *
  * Mise en page : la hauteur d'une heure est une variable CSS (--h), plus
  * grande sur PC ; tout le placement se fait en calc(var(--h) * …).
@@ -312,23 +314,18 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
         className={`absolute flex flex-col justify-start text-left overflow-hidden
           rounded-md ${chevauche ? 'px-1' : 'px-1.5'} md:px-2 py-[3px] md:py-1
           transition-shadow duration-200 hover:shadow-md hover:!z-[5] focus-visible:!z-[5]
-          ${enCours ? 'ring-2 ring-or ring-offset-1 ring-offset-velin-clair shadow-md' : chevauche ? 'ring-1 ring-velin-clair' : ''}`}
+          ${enCours ? 'shadow-md' : ''} ${chevauche ? 'ring-1 ring-velin-clair' : ''}`}
         style={{
           top: `calc(var(--h) * ${(debut / 60) - heures.debut} + 1px)`,
           height: `max(1.25rem, calc(var(--h) * ${duree / 60} - 2px))`,
           left: `calc(${gauche}% + 2px)`,
           width: `calc(${largeur}% - 4px)`,
           zIndex: z,
-          // Liseré de couleur à gauche seulement (le reset des boutons met
-          // border: none ; on fixe largeur + style ici).
-          borderStyle: 'solid',
-          borderWidth: '0 0 0 3px',
-          borderLeftColor: couleur,
           background: `color-mix(in srgb, ${couleur} var(${termine ? '--agenda-fond-fait' : '--agenda-fond-bloc'}), var(--velin-clair))`,
         }}
       >
         <span className="flex items-start gap-1 w-full min-w-0">
-          <span className={`flex-1 min-w-0 truncate text-[11px] md:text-xs font-semibold leading-tight ${termine ? 'text-encre-secondaire' : 'text-encre'}`}>
+          <span className={`flex-1 min-w-0 truncate text-[11px] md:text-xs font-semibold leading-tight ${termine ? 'text-[color:var(--agenda-texte-secondaire)]' : 'text-encre'}`}>
             {/* Bloc en cascade sur téléphone : pas d'emoji, place au titre */}
             {bloc.emoji && (
               <span className={`mr-1 ${chevauche ? 'hidden md:inline' : ''}`} aria-hidden="true">{bloc.emoji}</span>
@@ -336,7 +333,7 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
             {bloc.titre}
             {/* Bloc court : l'heure de début sur la même ligne (PC) */}
             {!avecHoraire && (
-              <span className="hidden md:inline font-normal tabular-nums text-encre-secondaire" aria-hidden="true">
+              <span className="hidden md:inline font-normal tabular-nums text-[color:var(--agenda-texte-secondaire)]" aria-hidden="true">
                 {' · '}{h(debut)}
               </span>
             )}
@@ -346,18 +343,18 @@ function Bloc({ plage, heures, coches, cochable, enCours, onOuvrir }) {
               <Check size={9} strokeWidth={3.5} className="text-velin-clair" />
             </span>
           ) : (
-            <span className="shrink-0 text-[10px] md:text-[11px] leading-tight tabular-nums text-encre-secondaire" aria-hidden="true">
+            <span className="shrink-0 text-[10px] md:text-[11px] leading-tight tabular-nums text-[color:var(--agenda-texte-secondaire)]" aria-hidden="true">
               {faits}/{nbItems}
             </span>
           ))}
         </span>
         {avecHoraire && (
-          <span className="block w-full truncate text-[10px] md:text-[11px] leading-tight tabular-nums text-encre-secondaire mt-px" aria-hidden="true">
+          <span className="block w-full truncate text-[10px] md:text-[11px] leading-tight tabular-nums text-[color:var(--agenda-texte-secondaire)] mt-px" aria-hidden="true">
             {horaire}
           </span>
         )}
         {avecNote && (
-          <span className="block w-full mt-1 text-[10px] md:text-[11px] leading-snug text-encre-secondaire line-clamp-2" aria-hidden="true">
+          <span className="block w-full mt-1 text-[10px] md:text-[11px] leading-snug text-[color:var(--agenda-texte-secondaire)] line-clamp-2" aria-hidden="true">
             {bloc.note}
           </span>
         )}
