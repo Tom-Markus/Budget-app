@@ -5,7 +5,7 @@
  * (GraphiqueHabitudes) pour aller directement à une autre période :
  *
  *   - mode « mois »    : les 12 mois d'une année (‹ 2026 ›), avec la moyenne
- *                        de chaque mois en petit sous son nom ;
+ *                        de chaque mois en mini-barre dorée sous son nom ;
  *   - mode « semaine » : le calendrier d'un mois (‹ décembre 2026 ›) ; on
  *                        touche une ligne pour choisir sa semaine. Un point
  *                        doré sous chaque jour, d'autant plus soutenu que la
@@ -188,6 +188,7 @@ function GrilleMois({ an, setAn, valeur, onChoisir, moisCourant, moisMin, habitu
               aria-current={choisi ? 'true' : undefined}
               aria-label={`${majuscule(fmtMoisLong.format(dateDepuisISO(`${m}-01`)))} ${an}${moy === null ? '' : `, ${pourcent(moy)} en moyenne`}`}
               onClick={() => onChoisir(m)}
+              title={moy === null ? undefined : `${pourcent(moy)} en moyenne`}
               style={choisi ? FOND_CHOISI : undefined}
               className={`flex flex-col items-center justify-center min-h-[52px] rounded-lg border border-solid transition-colors duration-200 ease-noble
                 focus-visible:outline-2 focus-visible:outline-or focus-visible:outline-offset-[-2px]
@@ -195,8 +196,11 @@ function GrilleMois({ an, setAn, valeur, onChoisir, moisCourant, moisMin, habitu
                 ${choisi ? 'border-or/60 text-encre' : 'border-transparent text-encre-secondaire enabled:hover:bg-encre/[0.05] enabled:hover:text-encre'}`}
             >
               <span className={`text-sm capitalize ${m === moisCourant ? 'font-semibold text-encre' : 'font-medium'}`}>{nom}</span>
-              <span className="text-[11px] tabular-nums text-encre-tertiaire mt-0.5" aria-hidden="true">
-                {moy === null ? '—' : pourcent(moy)}
+              {/* Moyenne du mois en mini-barre (le chiffre est dans le nom accessible et l'info-bulle) */}
+              <span className="mt-1.5 w-9 h-1 rounded-full overflow-hidden" style={{ background: 'var(--fond-leger)' }} aria-hidden="true">
+                {moy !== null && (
+                  <span className="block h-full rounded-full bg-or" style={{ width: `${Math.max(6, Math.round(moy * 100))}%` }} />
+                )}
               </span>
             </button>
           )

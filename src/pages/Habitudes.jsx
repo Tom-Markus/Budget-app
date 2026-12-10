@@ -11,9 +11,9 @@
  *   - Sur chaque tuile : série de jours consécutifs (🔥) et 7 points pour
  *     la semaine (lundi → dimanche) du jour choisi.
  *   - Un emoji au début du nom (« 🚿 Douche froide ») s'affiche en grand.
- *   - Bouton graphique à côté du compteur : pop-up avec la courbe de la
- *     part des habitudes tenues chaque jour, sur une semaine ou un mois
- *     (GraphiqueHabitudes, calendrier pour choisir la période).
+ *   - Mini-courbe de la semaine à côté du compteur : la toucher ouvre le
+ *     graphique (GraphiqueHabitudes) : courbe sur une semaine ou un mois,
+ *     moyenne, progrès, calendrier pour choisir la période.
  *   - Mode « Modifier » : renommer, réordonner, supprimer ; ajout en bas.
  *   - Coller une liste (une habitude par ligne) dans le champ d'ajout :
  *     tout est ajouté d'un coup, sans doublons (voir nomsDepuisListe).
@@ -25,18 +25,19 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowDown, ArrowUp, ChartSpline, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
+  ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import { useAujourdhui } from '../hooks/useAujourdhui'
 import PopupConfirmation from '../components/PopupConfirmation'
+import MiniCourbe from '../components/routine/MiniCourbe'
 import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
   LIMITES, ajouterJours, avecPremier, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, nomsDepuisListe,
-  separerEmoji, serieEnCours,
+  separerEmoji, serieEnCours, tauxHabitudesParJour,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
@@ -107,6 +108,11 @@ export default function Habitudes() {
   const semaine = useMemo(() => joursDeLaSemaine(jourChoisi), [jourChoisi])
   const estAujourdhui = jourChoisi === aujourdhui
   const jourMin = ajouterJours(aujourdhui, -JOURS_HISTORIQUE + 1)
+  // Taux de chaque jour de la semaine affichée (mini-courbe de la tuile)
+  const tauxSemaine = useMemo(
+    () => tauxHabitudesParJour(habitudes, coches, semaine, aujourdhui, jourMin).map((d) => d.taux),
+    [habitudes, coches, semaine, aujourdhui, jourMin],
+  )
 
   const estCoche = (id, jour) => coches.get(id)?.has(jour) ?? false
 
@@ -282,22 +288,25 @@ export default function Habitudes() {
           {/* ── Jour : titre, avancement, navigation ── */}
           <div className="surface-velin p-3 md:p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 id="titre-jour" className="t-label" aria-live="polite">{titreJour}</h2>
-                <div className="flex items-center gap-1 mt-1">
-                  <p className="t-chiffre-md">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="min-w-0">
+                  <h2 id="titre-jour" className="t-label" aria-live="polite">{titreJour}</h2>
+                  <p className="t-chiffre-md mt-1">
                     {faitsJour}<span className="text-encre-tertiaire"> / {habitudes.length}</span>
                     <span className="sr-only"> habitudes tenues</span>
                   </p>
-                  <BoutonIcone
-                    label="Graphique des habitudes (semaine ou mois)"
-                    onClick={() => setGraphiqueOuvert(true)}
-                    aria-haspopup="dialog"
-                    className="-my-2.5 text-encre-tertiaire hover:text-or"
-                  >
-                    <ChartSpline size={17} strokeWidth={1.75} aria-hidden="true" />
-                  </BoutonIcone>
                 </div>
+                {/* Mini-courbe de la semaine = bouton du graphique */}
+                <button
+                  type="button"
+                  onClick={() => setGraphiqueOuvert(true)}
+                  aria-haspopup="dialog"
+                  aria-label="Voir le graphique des habitudes (semaine ou mois)"
+                  title="Voir le graphique"
+                  className="shrink-0 inline-flex items-center h-11 px-2.5 rounded-full border border-solid border-encre/[0.08] hover:border-or/50 hover:bg-encre/[0.03] transition-colors duration-300 ease-noble focus-visible:outline-2 focus-visible:outline-or focus-visible:outline-offset-2"
+                >
+                  <MiniCourbe points={tauxSemaine} />
+                </button>
               </div>
               <div className="flex items-center gap-1">
                 {!estAujourdhui && (

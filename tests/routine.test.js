@@ -8,7 +8,7 @@ import {
   ajouterJours, joursAutour, joursDeLaSemaine, typeJourDe, serieEnCours,
   minutesDepuisHeure, heureDepuisMinutes, plagesBlocs, disposerPlages, blocEnCours, HEURES_JOURNEE,
   normaliserBlocs, estTableManquante, dateLocaleISO, blocsDuMode, avecBlocsDuMode, LIMITES, nomsDepuisListe,
-  tauxHabitudesParJour, moyenneTaux, moisDe, ajouterMois, joursDuMois, grilleDuMois, avecPremier,
+  tauxHabitudesParJour, moyenneTaux, moisDe, ajouterMois, joursDuMois, grilleDuMois, avecPremier, resumePeriode, ecartMois,
 } from '../src/lib/routine.js'
 
 test('dates : ajout de jours, changement de mois, d’année et années bissextiles', () => {
@@ -276,4 +276,24 @@ test('avecPremier : « 1er » pour le premier du mois seulement', () => {
   assert.equal(avecPremier('11 novembre'), '11 novembre')
   assert.equal(avecPremier('lundi 21 décembre'), 'lundi 21 décembre')
   assert.equal(avecPremier('31 janvier'), '31 janvier')
+})
+
+test('resumePeriode : moyenne, meilleur jour (le plus récent si égalité), jours parfaits', () => {
+  const r = resumePeriode([
+    { jour: '2026-12-07', taux: 1 },
+    { jour: '2026-12-08', taux: 0.5 },
+    { jour: '2026-12-09', taux: 1 },
+    { jour: '2026-12-10', taux: null },
+  ])
+  assert.equal(r.moyenne, 2.5 / 3)
+  assert.equal(r.meilleur.jour, '2026-12-09')
+  assert.equal(r.joursParfaits, 2)
+  assert.equal(r.joursSuivis, 3)
+  assert.deepEqual(resumePeriode([{ jour: 'x', taux: null }]), { moyenne: null, meilleur: null, joursParfaits: 0, joursSuivis: 0 })
+})
+
+test('ecartMois : différence en mois, à travers les années', () => {
+  assert.equal(ecartMois('2026-10', '2026-12'), 2)
+  assert.equal(ecartMois('2025-11', '2026-02'), 3)
+  assert.equal(ecartMois('2026-12', '2026-12'), 0)
 })

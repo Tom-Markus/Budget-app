@@ -182,6 +182,29 @@ export function moyenneTaux(donnees) {
   return taux.length ? taux.reduce((s, t) => s + t, 0) / taux.length : null
 }
 
+/**
+ * Résumé d'une période pour le graphique : moyenne par jour, meilleur jour
+ * (le plus récent en cas d'égalité), nombre de jours à 100 % et de jours suivis.
+ */
+export function resumePeriode(donnees) {
+  const suivis = donnees.filter((d) => d.taux !== null && d.taux !== undefined)
+  let meilleur = null
+  for (const d of suivis) if (meilleur === null || d.taux >= meilleur.taux) meilleur = d
+  return {
+    moyenne: moyenneTaux(suivis),
+    meilleur,
+    joursParfaits: suivis.filter((d) => d.taux >= 1).length,
+    joursSuivis: suivis.length,
+  }
+}
+
+/** Nombre de mois entre deux mois « AAAA-MM » (b − a). */
+export function ecartMois(a, b) {
+  const [aa, am] = a.split('-').map(Number)
+  const [ba, bm] = b.split('-').map(Number)
+  return (ba * 12 + bm) - (aa * 12 + am)
+}
+
 // ----------------------------------------------------------------------------
 // Mois (graphique des habitudes, calendrier)
 // ----------------------------------------------------------------------------
