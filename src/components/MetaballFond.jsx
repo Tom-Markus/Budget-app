@@ -322,6 +322,7 @@ export default function MetaballFond() {
         Fallback : si le blend est isolé par le navigateur, rendu normal ≈ ancien visuel.
       */}
       <style>{`
+        .metaball-scene { background-color: var(--velin); background-image: var(--grain-overlay); }
         .metaball-fond { mix-blend-mode: multiply; }
         [data-theme="dark"] .metaball-fond { mix-blend-mode: screen; }
         .metaball-fond-inner { opacity: 0.42; }
@@ -394,30 +395,49 @@ export default function MetaballFond() {
         </defs>
       </svg>
 
+      {/*
+        Scène isolée : le vélin (+ grain, comme <body>) est repeint ici et le
+        blend multiply/screen se calcule DANS ce groupe. Sans ça, Chrome
+        donne parfois au verre liquide (backdrop-filter) l'or brut, non
+        fusionné — dès qu'une opacité s'anime ailleurs (fondu de page,
+        rechargement) — d'où un flash orange sur la capsule des sous-onglets.
+      */}
       <div
-        ref={wrapRef}
         aria-hidden="true"
-        className="metaball-fond"
+        className="metaball-scene"
         style={{
           position: 'fixed',
           inset: 0,
           zIndex: 0,
           pointerEvents: 'none',
-          overflow: 'hidden',
-          WebkitMaskImage: VIGNETTE_MASK,
-          maskImage: VIGNETTE_MASK,
+          isolation: 'isolate',
         }}
       >
-        {/* Halos d'ambiance — nappes statiques très douces, hors filtre goo */}
         <div
+          ref={wrapRef}
           aria-hidden="true"
-          style={{ position: 'absolute', inset: 0, background: AMBIENT_BG }}
-        />
-        <div
-          ref={innerRef}
-          className="metaball-fond-inner"
-          style={{ position: 'absolute', inset: 0, filter: 'url(#metaball-fond)' }}
-        />
+          className="metaball-fond"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 0,
+            pointerEvents: 'none',
+            overflow: 'hidden',
+            WebkitMaskImage: VIGNETTE_MASK,
+            maskImage: VIGNETTE_MASK,
+          }}
+        >
+          {/* Halos d'ambiance — nappes statiques très douces, hors filtre goo */}
+          <div
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, background: AMBIENT_BG }}
+          />
+          <div
+            ref={innerRef}
+            className="metaball-fond-inner"
+            style={{ position: 'absolute', inset: 0, filter: 'url(#metaball-fond)' }}
+          />
+        </div>
       </div>
     </>
   );

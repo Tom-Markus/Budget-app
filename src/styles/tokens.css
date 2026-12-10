@@ -132,8 +132,11 @@
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- VERRE LIQUIDE (sous-onglets) --------------------------------------- */
-  /* Capsule de verre clair : le fond passe au travers, flouté, ravivé
-     (saturation) et un peu éclairé. Trois couches donnent le volume :
+  /* Capsule de verre clair : le fond passe au travers, flouté. Flou SEUL,
+     sans saturate()/brightness() : Chrome ne les applique que par moments
+     (pendant un fondu d'opacité ailleurs dans la page), ce qui faisait
+     virer la capsule à l'orange en changeant d'onglet ou en rechargeant.
+     Trois couches donnent le volume :
        - arête : liseré dégradé qui « accroche la lumière » en haut à gauche
          et en bas à droite (comme le bord d'une lentille) ;
        - brillance : reflet bombé sur le haut de la capsule ;
@@ -145,7 +148,7 @@
   --verre-brillance:   radial-gradient(120% 95% at 28% -35%, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(255, 255, 255, 0) 62%);
   --verre-reflet:      inset 0 1px 1px rgba(255, 255, 255, 0.75), inset 0 -10px 18px -12px rgba(255, 255, 255, 0.70), inset 0 -1px 1px rgba(14, 31, 58, 0.04);
   --verre-ombre:       0 14px 34px -8px rgba(14, 31, 58, 0.20), 0 2px 6px rgba(14, 31, 58, 0.06);
-  --verre-flou:        blur(12px) saturate(170%) brightness(1.05);
+  --verre-flou:        blur(12px);
 
   /* Pastille de l'onglet actif : goutte de verre plus dense, posée sur la capsule */
   --verre-pastille:        linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.70) 100%);
@@ -194,7 +197,7 @@
   --verre-brillance:   radial-gradient(120% 95% at 28% -35%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0) 62%);
   --verre-reflet:      inset 0 1px 1px rgba(255, 255, 255, 0.16), inset 0 -10px 18px -12px rgba(255, 255, 255, 0.14);
   --verre-ombre:       0 14px 34px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.30);
-  --verre-flou:        blur(12px) saturate(160%) brightness(1.04);
+  --verre-flou:        blur(12px);
   --verre-pastille:        linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.11) 100%);
   --verre-pastille-bord:   rgba(255, 255, 255, 0.14);
   --verre-pastille-arete:  linear-gradient(160deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(212, 177, 106, 0.30) 100%);
