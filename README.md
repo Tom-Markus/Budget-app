@@ -178,6 +178,7 @@ budget-app/
 │   │   ├── exportPdf.js        Génère et télécharge un rapport PDF
 │   │   ├── importJson.js       Lit, valide et restaure une sauvegarde JSON
 │   │   ├── routine.js          Routine : dates locales, séries, plages horaires de l'agenda (logique pure, testée)
+│   │   ├── programmeTexte.js   Programme du jour ⇄ texte (import par collage, « Partir de mon programme »), testé
 │   │   └── routineApi.js       Routine : lecture/écriture Supabase (habitudes, programme, coches)
 │   │
 │   ├── components/             Composants du design system + composants techniques
@@ -206,6 +207,7 @@ budget-app/
 │   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête des jours, heures, blocs en cascade, heure actuelle
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
 │   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (horaire, note, Modifier, Supprimer)
+│   │   │   ├── ImportProgramme.jsx     Fenêtre « Importer » : coller tout un programme en texte, avec aperçu
 │   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
 │   │   └── news/                   Composants de la page Salon & marchés
 │   │       ├── BarreMarches.jsx        Bandeau défilant cours BTC/ETH/Or/indices
@@ -221,7 +223,7 @@ budget-app/
 │       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes (« / » ouvre Money)
 │       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
 │       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone), semaine type Papa / Maman + Vacances
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone), semaine type Papa / Maman + Vacances, import par collage
 │       ├── Habitudes.jsx           /routine/habitudes         Tuiles à toucher (une par habitude, jour choisi) + séries et semaine en points
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
 │       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes

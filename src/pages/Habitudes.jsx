@@ -33,7 +33,7 @@ import {
 } from '../components/routine/EtatRoutine'
 import {
   LIMITES, ajouterJours, dateDepuisISO, dateLocaleISO, estTableManquante, joursDeLaSemaine, nomsDepuisListe,
-  serieEnCours,
+  separerEmoji, serieEnCours,
 } from '../lib/routine'
 import * as api from '../lib/routineApi'
 
@@ -42,14 +42,6 @@ const JOURS_HISTORIQUE = 400 // ~13 mois de coches chargées (séries + semaines
 const fmtJourLong = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const AUCUNE = new Set()
-
-// « 🚿 Douche froide » → { emoji: '🚿', texte: 'Douche froide' }
-// (drapeaux = deux « indicateurs régionaux », ex. 🇳🇱)
-const EMOJI_DEBUT = /^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
-function separerEmoji(nom) {
-  const m = nom.match(EMOJI_DEBUT)
-  return m && m[0].length < nom.length ? { emoji: m[1], texte: nom.slice(m[0].length) } : { emoji: '', texte: nom }
-}
 
 export default function Habitudes() {
   const { user } = useAuth()

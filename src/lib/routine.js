@@ -238,7 +238,7 @@ export function couleurBloc(id) {
 export const LIMITES = {
   titre: 60,
   emoji: 8,
-  note: 200,
+  note: 400,
   label: 80,
   duree: 20,
   nomHabitude: 80,
@@ -267,6 +267,18 @@ export function nomsDepuisListe(texte, existants = []) {
     noms.push(nom)
   }
   return noms
+}
+
+// « 🚿 Douche froide » → { emoji: '🚿', texte: 'Douche froide' }
+// (drapeaux = deux « indicateurs régionaux », ex. 🇳🇱)
+const EMOJI_DEBUT = /^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
+
+/** Sépare l'emoji de tête d'un texte (habitude, bloc collé…). */
+export function separerEmoji(texte) {
+  const m = texte.match(EMOJI_DEBUT)
+  return m && m[0].length < texte.length
+    ? { emoji: m[1], texte: texte.slice(m[0].length) }
+    : { emoji: '', texte }
 }
 
 export function nouvelId() {

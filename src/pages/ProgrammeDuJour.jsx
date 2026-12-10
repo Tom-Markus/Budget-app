@@ -18,6 +18,8 @@
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
  *   - « Copier un jour » : reprendre le programme d'un jour sur un autre,
  *     y compris d'un mode à l'autre (Lundi · Papa → Lundi · Maman).
+ *   - « Importer » : coller tout un programme en texte (plusieurs jours, les
+ *     deux modes, Vacances) ; voir lib/programmeTexte.
  *   Rien ne se coche ici : les blocs sont de simples créneaux (les habitudes
  *   à cocher sont dans l'onglet Habitudes).
  *
@@ -28,7 +30,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CalendarDays, ChevronLeft, ChevronRight, Copy, Palmtree, Plus,
+  CalendarDays, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Palmtree, Plus,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useIsDesktop } from '../hooks/useIsDesktop'
@@ -37,6 +39,7 @@ import { useAujourdhui } from '../hooks/useAujourdhui'
 import PopupConfirmation from '../components/PopupConfirmation'
 import FormulaireBloc from '../components/routine/FormulaireBloc'
 import DetailBloc from '../components/routine/DetailBloc'
+import ImportProgramme from '../components/routine/ImportProgramme'
 import Agenda from '../components/routine/Agenda'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
 import {
@@ -138,6 +141,9 @@ export default function ProgrammeDuJour() {
   const [formulaire, setFormulaire] = useState(null) // { type?, bloc?, initial?, joursInitiaux? }
   const [aSupprimer, setASupprimer] = useState(null) // { type, bloc }
   const [copie, setCopie] = useState(null) // { source, cible, confirmer }
+  const [importOuvert, setImportOuvert] = useState(false)
+  const [texteImport, setTexteImport] = useState('')
+  const [aImporter, setAImporter] = useState(null) // programmes lus, en attente de confirmation
   const [maintenant, setMaintenant] = useState(minutesMaintenant)
   // Téléphone : décalage (en jours) du jour central par rapport à aujourd'hui.
   // Relatif, pour qu'à minuit la vue « hier, aujourd'hui, demain » suive.
@@ -333,6 +339,25 @@ export default function ProgrammeDuJour() {
     showToast({ type: 'succes', message: `${source.label} copié sur ${cible.label}` })
   }
 
+  /** Programmes lus dans le texte collé → remplacent ceux du même jour · mode. */
+  function importer(programmes) {
+    const remplis = programmes.filter((p) => blocsDe(p.mode ? `${p.type}:${p.mode}` : p.type).length > 0)
+    if (remplis.length > 0) { setAImporter(programmes); return }
+    appliquerImport(programmes)
+  }
+
+  function appliquerImport(programmes) {
+    for (const p of programmes) changerBlocs(p.type, () => p.blocs, p.mode ?? undefined)
+    setAImporter(null)
+    setImportOuvert(false)
+    setTexteImport('')
+    const nbBlocs = programmes.reduce((n, p) => n + p.blocs.length, 0)
+    showToast({
+      type: 'succes',
+      message: `Programme importé : ${programmes.length} jour${programmes.length > 1 ? 's' : ''}, ${nbBlocs} bloc${nbBlocs > 1 ? 's' : ''}`,
+    })
+  }
+
   /** Liste déroulante des programmes (regroupés par mode). */
   const optionsProgrammes = (liste) => [
     ...MODES_SEMAINE.map((m) => {
@@ -362,6 +387,15 @@ export default function ProgrammeDuJour() {
           )}
         </div>
         <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setImportOuvert(true)}
+          aria-label="Importer un programme"
+          className="inline-flex items-center gap-1.5 h-11 px-3 md:px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
+        >
+          <ClipboardPaste size={15} aria-hidden="true" />
+          Importer
+        </button>
         {programmesRemplis.length > 0 && (
           <button
             type="button"
@@ -373,19 +407,24 @@ export default function ProgrammeDuJour() {
               confirmer: false,
             })}
             aria-expanded={!!copie}
-            className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
+            aria-label="Copier un jour"
+            className="inline-flex items-center gap-1.5 h-11 px-3 md:px-4 rounded-full border border-solid border-encre/[0.12] text-sm text-encre-secondaire hover:text-encre hover:border-or/50"
           >
             <Copy size={15} aria-hidden="true" />
-            Copier un jour
+            {/* Téléphone : libellés courts, pour que les trois boutons tiennent sur une ligne */}
+            <span className="md:hidden">Copier</span>
+            <span className="hidden md:inline">Copier un jour</span>
           </button>
         )}
         <button
           type="button"
           onClick={() => ouvrirNouveau()}
-          className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair"
+          aria-label="Ajouter un bloc"
+          className="inline-flex items-center gap-1.5 h-11 px-3 md:px-4 rounded-full bg-bordeaux text-velin-clair text-sm font-medium hover:bg-bordeaux-clair"
         >
           <Plus size={16} aria-hidden="true" />
-          Ajouter un bloc
+          <span className="md:hidden">Ajouter</span>
+          <span className="hidden md:inline">Ajouter un bloc</span>
         </button>
       </div>
 
@@ -526,6 +565,29 @@ export default function ProgrammeDuJour() {
               if (cible) changerBlocs(cible.type, (l) => l.filter((x) => x.id !== cible.bloc.id))
             },
           },
+        ]}
+      />
+
+      <ImportProgramme
+        ouvert={importOuvert && !aImporter}
+        programme={programme}
+        texte={texteImport}
+        onTexte={setTexteImport}
+        onFermer={() => setImportOuvert(false)}
+        onImporter={importer}
+      />
+
+      <PopupConfirmation
+        isOpen={!!aImporter}
+        onClose={() => setAImporter(null)}
+        title={aImporter ? 'Remplacer les jours déjà remplis ?' : ''}
+        message={aImporter
+          ? `${aImporter.filter((p) => blocsDe(p.mode ? `${p.type}:${p.mode}` : p.type).length > 0).map((p) => p.label).join(', ')} : leurs blocs seront remplacés par ceux du texte. Les autres jours ne bougent pas.`
+          : ''}
+        tone="destructive"
+        actions={[
+          { label: 'Annuler', variant: 'ghost', onClick: () => setAImporter(null) },
+          { label: 'Remplacer', variant: 'destructive', onClick: () => appliquerImport(aImporter) },
         ]}
       />
 
