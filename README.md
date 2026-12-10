@@ -140,8 +140,8 @@ budget-app/
 │
 ├── src/
 │   ├── main.jsx                Point d'entrée : monte React dans la page
-│   ├── App.jsx                 Arbre des providers + routes (/, /graphes-dettes,
-│   │                           /news, /investments, /sport, /reglages)
+│   ├── App.jsx                 Arbre des providers + routes (générées depuis
+│   │                           lib/navigation.js ; anciennes URL redirigées)
 │   ├── index.css               Importe les styles du design system + Tailwind
 │   │
 │   ├── styles/
@@ -163,6 +163,8 @@ budget-app/
 │   │
 │   ├── lib/
 │   │   ├── supabase.js         Client Supabase unique (configuré pour toute l'app)
+│   │   ├── navigation.js       Catégories → pages (source unique de la navigation)
+│   │   │                       + mémoire du dernier sous-onglet par catégorie
 │   │   ├── formatters.js       Format européen des montants + dates
 │   │   ├── calculs.js          Calcul des soldes côté client + reconstruction d'historique
 │   │   ├── mutations.js        Fonctions qui écrivent dans la base (créer, dépenser, etc.)
@@ -174,7 +176,9 @@ budget-app/
 │   │   └── importJson.js       Lit, valide et restaure une sauvegarde JSON
 │   │
 │   ├── components/             Composants du design system + composants techniques
-│   │   ├── Navbar.jsx              Barre de navigation (haut PC / bas mobile)
+│   │   ├── Navbar.jsx              Catégories (haut PC / bas mobile) + engrenage Réglages
+│   │   ├── SousOnglets.jsx         Sous-onglets d'une catégorie (si plus d'une page)
+│   │   ├── PageBientot.jsx         Page d'attente « Bientôt disponible »
 │   │   ├── EcranConnexion.jsx      Écran de connexion Google
 │   │   ├── GrandeEnveloppe.jsx     Enveloppe « Patrimoine » + ligne « à répartir »
 │   │   ├── PetiteEnveloppe.jsx     Enveloppe normale + ses sous-catégories (avec DnD)
@@ -188,7 +192,7 @@ budget-app/
 │   │   ├── PopupConfirmation.jsx   Fenêtre modale de confirmation réutilisable
 │   │   ├── Toast.jsx               Notification + LoaderNoble + SyncingDot
 │   │   ├── AuthGate.jsx            Affiche l'écran de connexion OU l'application
-│   │   ├── Layout.jsx              Navbar + zone de page (relie la Navbar au routeur)
+│   │   ├── Layout.jsx              Navbar + sous-onglets + zone de page (relie au routeur)
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
 │   │   ├── MetaballFond.jsx        Fond animé metaball (canvas WebGL)
 │   │   └── news/                   Composants de la page Salon & marchés
@@ -202,12 +206,15 @@ budget-app/
 │   │       └── WidgetPortfolio.jsx     Mini-portfolio crypto personnalisable
 │   │
 │   └── pages/
-│       ├── Accueil.jsx             Patrimoine + enveloppes + créations + suppressions
-│       ├── GraphesEtDettes.jsx     Camembert + courbe Patrimoine + créances (avec DnD)
-│       ├── News.jsx                Salon & marchés : actualités + widgets + graphes
-│       ├── Investments.jsx         Portefeuille (actions, ETF, crypto, or) + prix temps réel
-│       ├── Sport.jsx               Programme d'entraînement hebdomadaire + séries/reps
-│       └── Reglages.jsx            Compte + thème + stats + export/import + remise à zéro
+│       ├── Accueil.jsx             /                          « Bonjour, Tom » + cartes des catégories
+│       ├── Enveloppes.jsx          /money/enveloppes          Patrimoine + enveloppes + créations + suppressions
+│       ├── GraphesEtDettes.jsx     /money/graphes-dettes      Camembert + courbe Patrimoine + créances (avec DnD)
+│       ├── Investments.jsx         /money/investment          Portefeuille (actions, ETF, crypto, or) + prix temps réel
+│       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Bientôt disponible
+│       ├── Habitudes.jsx           /routine/habitudes         Bientôt disponible
+│       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
+│       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes
+│       └── Reglages.jsx            /reglages                  Compte + thème + stats + export/import + remise à zéro
 │
 ├── .env.example                Modèle des variables d'environnement
 ├── .gitignore                  Fichiers exclus de Git (dont .env.local)
@@ -381,9 +388,20 @@ pour cette étape :
 - ajouter cette même URL dans Google Cloud Console
   (**Credentials → OAuth client → Authorized redirect URIs**, via l'URL de
   callback Supabase) ;
-- vérifier que les routes profondes (`/graphes-dettes`, `/news`, `/investments`,
-  `/sport`, `/reglages`) renvoient bien vers `index.html` au rechargement
-  (comportement « SPA »).
+- vérifier que les routes profondes (`/money/enveloppes`, `/money/investment`,
+  `/health/sport`, `/news`, `/reglages`…) renvoient bien vers `index.html` au
+  rechargement (comportement « SPA »).
+
+### Ajouter un sous-onglet (ex. Health > Sommeil)
+
+1. Créer la page dans `src/pages/` (ex. `Sommeil.jsx`).
+2. Ajouter une ligne dans `pages` du groupe concerné, dans
+   `src/lib/navigation.js` (ex. `{ id: 'sommeil', label: 'Sommeil', path: '/health/sommeil' }`).
+3. Associer l'id au composant dans `COMPOSANTS_PAGES` (`src/App.jsx`).
+
+La route, la barre de sous-onglets (qui apparaît dès qu'il y a 2 pages),
+les raccourcis de la page d'accueil et la mémoire du dernier onglet suivent
+automatiquement.
 
 ---
 
