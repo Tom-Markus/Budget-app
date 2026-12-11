@@ -302,26 +302,29 @@ export function preparerCourbe(points, jours, agregerParJour) {
   return serie.map(pt => ({ date: new Date(pt.t).toISOString(), valeur: pt.valeur }))
 }
 /**
- * Données de l'anneau rouge posé autour du camembert : un arc par enveloppe
- * en négatif, à la même échelle que les parts (|découvert| / total des parts),
- * puis un arc invisible qui complète le tour.
+ * Arcs de l'anneau rouge posé autour du camembert : un arc par enveloppe en
+ * négatif. Le camembert ne peut pas dessiner une part négative ; sans cet
+ * anneau, une enveloppe à découvert disparaîtrait sans laisser de trace.
  *
- * Le camembert ne peut pas dessiner une part négative : sans cet anneau, une
- * enveloppe à découvert disparaîtrait sans laisser de trace.
+ * Angles en degrés, mesurés depuis MIDI dans le sens des aiguilles d'une
+ * montre. Longueur proportionnelle, à la même échelle que les parts :
+ * 50 € de découvert sur 900 € de parts = 50/900 × 360° = 20°.
+ * Les arcs se suivent ; leur somme ne dépasse jamais un tour complet
+ * (impossible tant que le Patrimoine reste ≥ 0, mais on ne déborde pas).
  *
  * @param decouverts  array of { nom, valeur } avec valeur < 0
  * @param totalParts  somme des parts positives du camembert
- * @returns array of { nom, valeur, solde, vide }  ([] s'il n'y a rien à dessiner)
+ * @returns array of { nom, solde, debut, fin }  ([] s'il n'y a rien à dessiner)
  */
-export function donneesAnneauDecouverts(decouverts, totalParts) {
-  const arcs = decouverts
-    .filter(d => d.valeur < 0)
-    .map(d => ({ nom: d.nom, valeur: -d.valeur, solde: d.valeur, vide: false }))
-  if (arcs.length === 0 || !(totalParts > 0)) return []
-  const somme = arcs.reduce((acc, a) => acc + a.valeur, 0)
-  // Garde-fou : des découverts plus grands que le total (impossible tant que
-  // le Patrimoine reste ≥ 0) font juste un tour complet, sans déborder.
-  const reste = auCentime(totalParts - somme)
-  if (reste > 0) arcs.push({ nom: '', valeur: reste, solde: 0, vide: true })
+export function arcsDecouverts(decouverts, totalParts) {
+  if (!(totalParts > 0)) return []
+  const arcs = []
+  let angle = 0
+  for (const d of decouverts) {
+    if (!(d.valeur < 0) || angle >= 360) continue
+    const fin = Math.min(360, angle + (-d.valeur / totalParts) * 360)
+    arcs.push({ nom: d.nom, solde: d.valeur, debut: angle, fin })
+    angle = fin
+  }
   return arcs
 }
