@@ -365,9 +365,13 @@ export default function GraphesEtDettes() {
 
   // Camembert
   const donneesCamembert = []
+  // Enveloppes en négatif : pas de part (impossible à dessiner), mais un arc
+  // rouge autour du camembert pour qu'elles restent visibles.
+  const decouvertsCamembert = []
   for (const r of racines) {
     const s = soldeDe(r.id)
     if (s > 0) donneesCamembert.push({ nom: r.title, valeur: s })
+    else if (s < 0) decouvertsCamembert.push({ nom: r.title, valeur: s })
   }
   // « à répartir » réel (et non Patrimoine − enveloppes positives, qui
   // serait faussé dès qu'une enveloppe est en négatif).
@@ -396,7 +400,7 @@ export default function GraphesEtDettes() {
           </p>
         ) : (
           <div className="mt-4">
-            <Camembert donnees={donneesCamembert} />
+            <Camembert donnees={donneesCamembert} decouverts={decouvertsCamembert} />
           </div>
         )}
       </section>

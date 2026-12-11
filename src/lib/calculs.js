@@ -301,3 +301,66 @@ export function preparerCourbe(points, jours, agregerParJour) {
 
   return serie.map(pt => ({ date: new Date(pt.t).toISOString(), valeur: pt.valeur }))
 }
+/**
+ * Arcs de l'anneau rouge posé autour du camembert : un arc par enveloppe en
+ * négatif. Le camembert ne peut pas dessiner une part négative ; sans cet
+ * anneau, une enveloppe à découvert disparaîtrait sans laisser de trace.
+ *
+ * Angles en degrés, mesurés depuis MIDI dans le sens des aiguilles d'une
+ * montre. Longueur proportionnelle, à la même échelle que les parts :
+ * 50 € de découvert sur 900 € de parts = 50/900 × 360° = 20°.
+ * Les arcs se suivent ; leur somme ne dépasse jamais un tour complet
+ * (impossible tant que le Patrimoine reste ≥ 0, mais on ne déborde pas).
+ *
+ * @param decouverts  array of { nom, valeur } avec valeur < 0
+ * @param totalParts  somme des parts positives du camembert
+ * @returns array of { nom, solde, debut, fin }  ([] s'il n'y a rien à dessiner)
+ */
+export function arcsDecouverts(decouverts, totalParts) {
+  if (!(totalParts > 0)) return []
+  const arcs = []
+  let angle = 0
+  for (const d of decouverts) {
+    if (!(d.valeur < 0) || angle >= 360) continue
+    const fin = Math.min(360, angle + (-d.valeur / totalParts) * 360)
+    arcs.push({ nom: d.nom, solde: d.valeur, debut: angle, fin })
+    angle = fin
+  }
+  return arcs
+}
+
+/**
+ * Arrêts du dégradé de REMPLISSAGE d'une courbe d'évolution : vert au-dessus
+ * de zéro, rouge en dessous. La transparence reste celle d'origine (18 %
+ * en haut → 0 % en bas).
+ *
+ * Le dégradé est calé sur la boîte qui entoure le remplissage. Recharts
+ * remplit entre la courbe et zéro : la boîte va donc de max(valeurs, 0) à
+ * min(valeurs, 0), et zéro tombe à la hauteur relative max / (max − min).
+ * (La courbe « monotone » ne dépasse jamais ses points : la boîte est exacte.)
+ *
+ * @param valeurs  montants affichés par la courbe
+ * @returns array of { offset: 0→1, signe: 'positif'|'negatif', opacite }
+ */
+export function arretsRemplissageSigne(valeurs) {
+  const finies = (valeurs || []).map(Number).filter(Number.isFinite)
+  const max = Math.max(0, ...finies)
+  const min = Math.min(0, ...finies)
+  // Hauteur de zéro dans la boîte (null : un seul signe présent)
+  const zero = max > 0 && min < 0 ? max / (max - min) : null
+  const signeUnique = max > 0 || min === 0 ? 'positif' : 'negatif'
+  const signe = (o) => (zero === null ? signeUnique : o < zero ? 'positif' : 'negatif')
+  // Transparence d'origine : 18 % jusqu'à 5 %, puis jusqu'à 0 % à 95 %
+  const opacite = (o) => Math.round(0.18 * Math.min(1, Math.max(0, (0.95 - o) / 0.9)) * 1e4) / 1e4
+
+  const arrets = [0, 0.05, 0.95, 1].map((o) => ({ offset: o, signe: signe(o), opacite: opacite(o) }))
+  if (zero !== null) {
+    arrets.push({ offset: zero, signe: 'positif', opacite: opacite(zero) })
+    arrets.push({ offset: zero, signe: 'negatif', opacite: opacite(zero) })
+  }
+  // Tri stable par position : à zéro, le positif reste avant le négatif.
+  return arrets
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => x.a.offset - y.a.offset || (x.a.signe === y.a.signe ? x.i - y.i : x.a.signe === 'positif' ? -1 : 1))
+    .map(({ a }) => a)
+}

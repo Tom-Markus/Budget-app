@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   calculerSoldes, calculerARepartir, simulerAnnulationSure, reconstruireHistorique,
+  arcsDecouverts, arretsRemplissageSigne,
 } from '../src/lib/calculs.js'
 import { parseMontant, formatEuros, formatEurosSigne, formatNombre } from '../src/lib/formatters.js'
 
@@ -155,4 +156,51 @@ test('formatNombre : décimales au choix', () => {
 
 test('parseMontant relit ce que formatNombre écrit', () => {
   assert.equal(parseMontant(formatNombre(1234567.89)), 1234567.89)
+})
+
+// --- Anneau des découverts (camembert) -------------------------------------
+test('anneau : part de midi, longueur proportionnelle (50 € sur 900 € = 20°)', () => {
+  assert.deepEqual(arcsDecouverts([{ nom: 'Sorties', valeur: -50 }], 900), [
+    { nom: 'Sorties', solde: -50, debut: 0, fin: 20 },
+  ])
+})
+
+test('anneau : les arcs se suivent dans le sens des aiguilles', () => {
+  const arcs = arcsDecouverts([{ nom: 'A', valeur: -90 }, { nom: 'B', valeur: -45 }], 360)
+  assert.deepEqual(arcs.map(a => [a.debut, a.fin]), [[0, 90], [90, 135]])
+})
+
+test('anneau : rien à dessiner sans découvert ou sans parts', () => {
+  assert.deepEqual(arcsDecouverts([], 900), [])
+  assert.deepEqual(arcsDecouverts([{ nom: 'X', valeur: 20 }], 900), [])
+  assert.deepEqual(arcsDecouverts([{ nom: 'X', valeur: -20 }], 0), [])
+})
+
+test('anneau : jamais plus d\'un tour complet', () => {
+  const arcs = arcsDecouverts([{ nom: 'A', valeur: -60 }, { nom: 'B', valeur: -60 }, { nom: 'C', valeur: -5 }], 100)
+  assert.equal(arcs.length, 2)
+  assert.equal(arcs[1].fin, 360)
+})
+
+// --- Remplissage vert/rouge selon le signe (graphique d'une enveloppe) ------
+test('remplissage : tout positif → vert, transparence d\'origine', () => {
+  const a = arretsRemplissageSigne([0, 10, 40])
+  assert.ok(a.every(x => x.signe === 'positif'))
+  assert.deepEqual(a.map(x => x.opacite), [0.18, 0.18, 0, 0])
+})
+
+test('remplissage : tout négatif → rouge', () => {
+  assert.ok(arretsRemplissageSigne([0, -5, -20]).every(x => x.signe === 'negatif'))
+})
+
+test('remplissage : passe sous zéro → vert puis rouge, pile à zéro', () => {
+  // max 10, min -30 : zéro au quart de la hauteur
+  const a = arretsRemplissageSigne([10, 0, -30])
+  const iZero = a.findIndex(x => x.signe === 'negatif')
+  assert.equal(a[iZero].offset, 0.25)
+  assert.equal(a[iZero - 1].offset, 0.25)
+  assert.equal(a[iZero - 1].signe, 'positif')
+  assert.ok(a.slice(0, iZero).every(x => x.signe === 'positif'))
+  assert.ok(a.slice(iZero).every(x => x.signe === 'negatif'))
+  for (let i = 1; i < a.length; i++) assert.ok(a[i].offset >= a[i - 1].offset)
 })

@@ -3,7 +3,8 @@
  * ----------------------------------------------------------------------------
  * Modal d'évolution d'une enveloppe. S'ouvre au clic sur le mini-logo
  * graphique. Affiche :
- *   - Courbe d'évolution (verte si dernier mvt positif, rouge si négatif)
+ *   - Courbe d'évolution : ligne verte si dernier mvt positif, rouge si
+ *     négatif ; remplissage vert au-dessus de zéro, rouge en dessous
  *   - Sélecteur de période : 7J / 30J / 3M / Tout (défaut 30J, non persisté)
  *   - Bouton croix pour fermer
  *   - Historique des 3 derniers mouvements (scroll dans la zone)
@@ -33,7 +34,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { preparerCourbe } from '../lib/calculs';
+import { preparerCourbe, arretsRemplissageSigne } from '../lib/calculs';
 import SelecteurVerre from './verre/SelecteurVerre';
 import { formatEuros, formatEurosSigne, formatNombre } from '../lib/formatters';
 
@@ -141,6 +142,13 @@ export default function Graphique({
   const aHistorique = data.length > 0;
   const dataAffichee = dataFilteree;
 
+  // Remplissage : vert quand le solde est positif, rouge quand il est négatif
+  // (la ligne, elle, garde la couleur du dernier mouvement).
+  const arretsRemplissage = useMemo(
+    () => arretsRemplissageSigne(dataAffichee.map((p) => p.valeur)),
+    [dataAffichee],
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -232,8 +240,14 @@ export default function Graphique({
                 >
                   <defs>
                     <linearGradient id="graphique-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={couleurCourbe} stopOpacity={0.18} />
-                      <stop offset="95%" stopColor={couleurCourbe} stopOpacity={0} />
+                      {arretsRemplissage.map((a, i) => (
+                        <stop
+                          key={i}
+                          offset={a.offset}
+                          stopColor={a.signe === 'positif' ? 'var(--vert)' : 'var(--rouge)'}
+                          stopOpacity={a.opacite}
+                        />
+                      ))}
                     </linearGradient>
                   </defs>
                   <CartesianGrid
