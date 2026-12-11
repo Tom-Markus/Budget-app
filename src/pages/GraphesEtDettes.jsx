@@ -27,6 +27,7 @@ import GrandLivre from '../components/GrandLivre'
 import Graphique from '../components/Graphique'
 import BoutonNouvelleEnveloppe from '../components/BoutonNouvelleEnveloppe'
 import PopupConfirmation from '../components/PopupConfirmation'
+import SelecteurVerre from '../components/verre/SelecteurVerre'
 import { LoaderNoble, SyncingDot } from '../components/Toast'
 import { dernierMouvement, reconstruireHistorique, preparerCourbe } from '../lib/calculs'
 import { formatEuros, formatDateHistorique } from '../lib/formatters'
@@ -37,6 +38,9 @@ const PERIODES = [
   { id: '3M', label: '3 mois', jours: 90, agreger: true },
   { id: 'TOUT', label: 'Tout', jours: null, agreger: true },
 ]
+
+// Options du sélecteur en verre : libellé court affiché, nom complet lu
+const OPTIONS_PERIODE = PERIODES.map((p) => ({ id: p.id, label: p.id, labelLong: p.label }))
 
 function CourbeTooltip({ active, payload }) {
   if (!active || !payload?.[0]) return null
@@ -399,29 +403,17 @@ export default function GraphesEtDettes() {
 
       {/* === 2. Courbe Patrimoine === */}
       <section className="surface-velin p-6 md:p-8">
-        <div className="flex items-baseline justify-between gap-3 flex-wrap">
+        <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
             <p className="t-label">Évolution</p>
             <h2 className="t-h2 mt-2">Patrimoine au fil du temps</h2>
           </div>
-          <div className="flex gap-1" role="group" aria-label="Période d'affichage">
-            {PERIODES.map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPeriodeCourbe(p.id)}
-                aria-pressed={periodeCourbe === p.id}
-                className={`
-                  px-3 h-8 rounded-md text-xs font-medium transition-colors duration-200
-                  ${periodeCourbe === p.id
-                    ? 'bg-nuit text-velin-clair'
-                    : 'bg-transparent text-encre-secondaire hover:bg-velin-fonce'}
-                `}
-              >
-                {p.id}
-              </button>
-            ))}
-          </div>
+          <SelecteurVerre
+            label="Période d'affichage"
+            options={OPTIONS_PERIODE}
+            valeur={periodeCourbe}
+            onChange={setPeriodeCourbe}
+          />
         </div>
 
         <div className="mt-6 h-64">

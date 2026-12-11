@@ -2,7 +2,10 @@
 
 Le « verre liquide » est la capsule translucide des sous-onglets (Money, Routine…)
 et des sélecteurs (*Semaine type · Vacances*, *Papa · Maman*, *Semaine · Mois*
-du graphique des habitudes, jours de la semaine de Sport). On le retrouve aussi
+du graphique des habitudes, jours de la semaine de Sport, périodes
+*7J · 30J · 3M · TOUT* de Graphes & Dettes, du Grand Livre et du graphique
+d'une enveloppe, thème *Clair · Sombre* des Réglages), et des onglets de
+catégories de News sur téléphone. On le retrouve aussi
 sur les boutons secondaires posés sur le fond doré (Importer, Copier un jour,
 Modifier, Actualiser), la capsule *À répartir* (Money > Enveloppes) et les
 notifications (verre « dense »).
@@ -46,8 +49,18 @@ import SelecteurVerre from '../components/verre/SelecteurVerre'
 />
 ```
 
-Rien d'autre à faire : 44 px de haut, focus visible, `aria-pressed`, pastille
-animée, thème sombre, repli opaque, tout est inclus.
+Rien d'autre à faire : 44 × 44 px minimum, focus visible, `aria-pressed`,
+pastille animée, thème sombre, repli opaque, tout est inclus.
+
+Options :
+- `labelLong` dans une option : nom complet lu par les lecteurs d'écran (et
+  infobulle) quand le libellé affiché est abrégé (`{ id: '7J', label: '7J',
+  labelLong: '7 jours' }`) ;
+- `iconesToujours` : garder les icônes sur téléphone (par défaut elles sont
+  masquées pour gagner de la place).
+
+Un même contrôle (ex. le choix de période) doit avoir partout le même
+aspect : réutiliser `SelecteurVerre` plutôt qu'une version maison.
 
 ### Une barre de navigation entre pages
 
@@ -144,7 +157,8 @@ couvrant et un flou plus fort (toujours **flou seul**, règle 1).
    actif de Money. Changer la `key` du composant ne suffit pas.
    - `SelecteurVerre` génère son `layoutId` avec `useId()` ;
    - `SousOnglets` utilise `sous-onglet-pastille-<id de la catégorie>` ;
-   - le sélecteur de jours de Sport utilise `sport-jour-pastille`.
+   - le sélecteur de jours de Sport utilise `sport-jour-pastille` ;
+   - les onglets de News (téléphone) utilisent `news-onglet-pastille`.
 
 6. **Pas de verre dans du verre**, et méfiance avec un parent en `filter`,
    `mask`, `clip-path`, `mix-blend-mode` ou `opacity < 1`. D'après la norme

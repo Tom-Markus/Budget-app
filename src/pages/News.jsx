@@ -20,6 +20,7 @@ import { WidgetPortfolio } from '../components/news/WidgetPortfolio'
 import { WidgetMarche, SepGroupe } from '../components/news/BarreMarches'
 import { ColonneNews, SectionFavoris } from '../components/news/ColonneNews'
 import BoutonVerre from '../components/verre/BoutonVerre'
+import PastilleVerre from '../components/verre/PastilleVerre'
 
 // Error boundary : contient les crashes de GrapheModal pour ne pas tuer la page
 class ModalBoundary extends Component {
@@ -46,6 +47,12 @@ const CATEGORIES = [
 const CATEGORIES_MOBILE = ['business', 'technology', 'ai', 'science', 'world']
   .map(id => CATEGORIES.find(c => c.id === id))
 
+// Onglets mobile : les catégories, puis Favoris (index = CATEGORIES_MOBILE.length)
+const ONGLETS_MOBILE = [
+  ...CATEGORIES_MOBILE.map(({ id, labelCourt, Icon }) => ({ id, label: labelCourt, Icon })),
+  { id: 'favoris', label: 'Favoris', Icon: Star },
+]
+
 function fmt(val, dec = 0) {
   if (val == null) return null
   return val.toLocaleString('fr-BE', { minimumFractionDigits: dec, maximumFractionDigits: dec })
@@ -55,6 +62,17 @@ function fmt(val, dec = 0) {
 
 export default function News() {
   const [activeTab,      setActiveTab]      = useState(0)
+
+  // Flèches / Début / Fin dans la barre d'onglets mobile (motif ARIA tablist)
+  function naviguerOnglets(e) {
+    const n = ONGLETS_MOBILE.length
+    const cibles = { ArrowRight: (activeTab + 1) % n, ArrowLeft: (activeTab - 1 + n) % n, Home: 0, End: n - 1 }
+    if (!(e.key in cibles)) return
+    e.preventDefault()
+    const i = cibles[e.key]
+    setActiveTab(i)
+    document.getElementById(`news-onglet-${ONGLETS_MOBILE[i].id}`)?.focus()
+  }
   const [markets,        setMarkets]        = useState(null)
   const [marketsLoading, setMarketsLoading] = useState(true)
   const [newsData,       setNewsData]       = useState({})
@@ -327,67 +345,49 @@ export default function News() {
       {/* ── Widgets — ligne 3 : taux de change pleine largeur ── */}
       <WidgetFx fx={fx} />
 
-      {/* ── Tabs mobile ── */}
-      <div
-        className="md:hidden flex border-b"
-        style={{ borderColor: 'var(--border-doux)' }}
-        role="tablist"
-      >
-        {CATEGORIES_MOBILE.map((cat, i) => {
-          const { Icon } = cat
-          const active = activeTab === i
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(i)}
-              className={`flex-1 flex flex-col items-center gap-1 py-2.5 text-[11px] font-sans font-medium
-                uppercase tracking-wider transition-colors duration-200 relative
-                ${active ? 'text-or' : 'text-encre-tertiaire hover:text-encre hover:bg-encre/5 rounded-md'}`}
-            >
-              <Icon size={13} strokeWidth={active ? 2 : 1.5} aria-hidden="true" />
-              {cat.labelCourt}
-              {active && (
-                <motion.span
-                  layoutId="news-tab"
-                  className="absolute bottom-0 left-2 right-2 h-px"
-                  style={{ background: 'var(--or)' }}
-                  transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
+      {/* ── Onglets mobile : capsule de verre liquide posée sur le fond doré
+             (motif de SousOnglets.jsx : tablist, flèches du clavier).
+             Pas collée en haut : 3 à 5 articles par catégorie, rien ne
+             défilerait dessous. layoutId propre à cette barre
+             (docs/verre-liquide.md). Sombre : texte 11 px un peu plus clair
+             que l'encre secondaire, sinon trop pâle sur le verre. ── */}
+      <div className="md:hidden">
+        <div
+          role="tablist"
+          aria-label="Catégories d'articles"
+          onKeyDown={naviguerOnglets}
+          className="verre-liquide flex gap-0.5 p-[3px] rounded-full"
+        >
+          {ONGLETS_MOBILE.map(({ id, label, Icon }, i) => {
+            const actif = activeTab === i
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`news-onglet-${id}`}
+                aria-selected={actif}
+                aria-controls="news-panneau"
+                tabIndex={actif ? 0 : -1}
+                onClick={() => setActiveTab(i)}
+                className={`relative flex-1 min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-1
+                  rounded-full text-[11px] font-sans font-medium transition-colors duration-300 ease-noble
+                  focus-visible:outline-offset-[-2px]
+                  ${actif ? 'text-encre' : 'text-encre-secondaire [[data-theme=dark]_&]:text-encre/85 hover:text-encre'}`}
+              >
+                {actif && <PastilleVerre layoutId="news-onglet-pastille" />}
+                <Icon
+                  size={15}
+                  strokeWidth={actif ? 2 : 1.5}
+                  fill={id === 'favoris' && actif ? 'currentColor' : 'none'}
+                  className={`relative ${actif ? 'text-or' : ''}`}
                   aria-hidden="true"
                 />
-              )}
-            </button>
-          )
-        })}
-        {/* Onglet Favoris */}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === CATEGORIES_MOBILE.length}
-          onClick={() => setActiveTab(CATEGORIES_MOBILE.length)}
-          className={`flex-1 flex flex-col items-center gap-1 py-2.5 text-[11px] font-sans font-medium
-            uppercase tracking-wider transition-colors duration-200 relative
-            ${activeTab === CATEGORIES_MOBILE.length ? 'text-or' : 'text-encre-tertiaire hover:text-encre hover:bg-encre/5 rounded-md'}`}
-        >
-          <Star
-            size={13}
-            strokeWidth={activeTab === CATEGORIES_MOBILE.length ? 2 : 1.5}
-            fill={activeTab === CATEGORIES_MOBILE.length ? 'currentColor' : 'none'}
-            aria-hidden="true"
-          />
-          Favoris
-          {activeTab === CATEGORIES_MOBILE.length && (
-            <motion.span
-              layoutId="news-tab"
-              className="absolute bottom-0 left-2 right-2 h-px"
-              style={{ background: 'var(--or)' }}
-              transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
-              aria-hidden="true"
-            />
-          )}
-        </button>
+                <span className="relative truncate max-w-full px-0.5">{label}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* ── Grille desktop ── */}
@@ -414,7 +414,12 @@ export default function News() {
       )}
 
       {/* ── Colonne active mobile ── */}
-      <div className="md:hidden">
+      <div
+        className="md:hidden"
+        id="news-panneau"
+        role="tabpanel"
+        aria-labelledby={`news-onglet-${ONGLETS_MOBILE[activeTab].id}`}
+      >
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}

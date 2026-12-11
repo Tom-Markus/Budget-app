@@ -12,11 +12,18 @@ import { useApp } from '../hooks/useApp'
 import { useToast } from '../hooks/useToast'
 import { useTheme } from '../hooks/useTheme'
 import PopupConfirmation from '../components/PopupConfirmation'
+import SelecteurVerre from '../components/verre/SelecteurVerre'
 import { exporterJson } from '../lib/exportJson'
 import { lireFichierJson, validerImport, appliquerImport } from '../lib/importJson'
 import { remettreAZero } from '../lib/mutations'
 import { formatEuros } from '../lib/formatters'
 import { version as APP_VERSION } from '../../package.json'
+
+// Choix du thème (sélecteur en verre liquide de la carte « Apparence »)
+const OPTIONS_THEME = [
+  { id: 'light', label: 'Clair', Icone: Sun },
+  { id: 'dark', label: 'Sombre', Icone: Moon },
+]
 
 // Bouton réutilisable, style cohérent design system
 function BoutonReglage({ onClick, disabled, children, icon: Icon, danger }) {
@@ -207,43 +214,16 @@ export default function Reglages() {
             <p className="t-body-secondaire mt-4">
               Choisis l'ambiance qui te convient. Le réglage est mémorisé d'une session à l'autre.
             </p>
-            <div className="mt-5 flex items-center gap-4">
-              {/* Toggle pill */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
-                className="relative inline-flex h-9 w-[4.5rem] shrink-0 items-center rounded-full
-                  border border-encre/[0.14] bg-velin-fonce
-                  transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-or focus-visible:outline-offset-2"
-                style={theme === 'dark' ? {
-                  background: 'rgba(11,22,40,0.85)',
-                  borderColor: 'rgba(184,149,74,0.25)',
-                } : {}}
-              >
-                <span
-                  className="pointer-events-none absolute left-1 flex h-7 w-7 items-center justify-center
-                    rounded-full shadow-sm transition-transform duration-300"
-                  style={{
-                    transform: theme === 'dark' ? 'translateX(2.25rem)' : 'translateX(0)',
-                    background: theme === 'dark'
-                      ? 'linear-gradient(135deg, #162842 0%, #0B1628 100%)'
-                      : 'linear-gradient(135deg, #FFFDF7 0%, #F5EFE0 100%)',
-                    boxShadow: theme === 'dark'
-                      ? '0 1px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(184,149,74,0.15)'
-                      : '0 1px 4px var(--border-fort), inset 0 1px 0 rgba(255,255,255,0.9)',
-                  }}
-                >
-                  {theme === 'dark'
-                    ? <Moon size={14} strokeWidth={1.75} className="text-or" aria-hidden="true" />
-                    : <Sun size={14} strokeWidth={1.75} style={{ color: 'var(--bordeaux)' }} aria-hidden="true" />
-                  }
-                </span>
-              </button>
-              <span className="font-sans text-sm font-medium" style={{ color: 'var(--encre)' }}>
-                {theme === 'dark' ? 'Mode sombre' : 'Mode clair'}
-              </span>
-            </div>
+            {/* Sélecteur en verre liquide : les deux choix sont visibles,
+                la pastille glisse vers celui qui est actif. */}
+            <SelecteurVerre
+              label="Thème de l'application"
+              options={OPTIONS_THEME}
+              valeur={theme}
+              onChange={(choix) => { if (choix !== theme) toggleTheme() }}
+              iconesToujours
+              className="mt-5"
+            />
           </section>
 
           {/* === Stats du cabinet === */}

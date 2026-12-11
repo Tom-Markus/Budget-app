@@ -28,13 +28,17 @@ import { useState, useMemo } from 'react'
 import { Search, Download } from 'lucide-react'
 import { formatEuros, formatEurosSigne, parseMontant } from '../lib/formatters'
 import { descendantsIds } from '../lib/calculs'
+import SelecteurVerre from './verre/SelecteurVerre'
 
 const PERIODES = [
-  { id: '7J', jours: 7 },
-  { id: '30J', jours: 30 },
-  { id: '3M', jours: 90 },
-  { id: 'TOUT', jours: null },
+  { id: '7J', jours: 7, labelLong: '7 jours' },
+  { id: '30J', jours: 30, labelLong: '30 jours' },
+  { id: '3M', jours: 90, labelLong: '3 mois' },
+  { id: 'TOUT', jours: null, labelLong: 'Tout' },
 ]
+
+// Options du sélecteur en verre : libellé court affiché, nom complet lu
+const OPTIONS_PERIODE = PERIODES.map((p) => ({ id: p.id, label: p.id, labelLong: p.labelLong }))
 
 // Libellé et chip colorée de chaque type de mouvement
 const TYPES_MOUVEMENT = {
@@ -227,29 +231,17 @@ export default function GrandLivre({ envelopes, mouvements }) {
 
   return (
     <section className="surface-velin p-6 md:p-8">
-      <div className="flex items-baseline justify-between gap-3 flex-wrap">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <p className="t-label">Journal</p>
           <h2 className="t-h2 mt-2">Le Grand Livre</h2>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Période du journal">
-          {PERIODES.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => appliquerFiltre(setPeriode)(p.id)}
-              aria-pressed={periode === p.id}
-              className={`
-                px-3 h-8 rounded-md text-xs font-medium transition-colors duration-200
-                ${periode === p.id
-                  ? 'bg-nuit text-velin-clair'
-                  : 'bg-transparent text-encre-secondaire hover:bg-velin-fonce'}
-              `}
-            >
-              {p.id}
-            </button>
-          ))}
-        </div>
+        <SelecteurVerre
+          label="Période du journal"
+          options={OPTIONS_PERIODE}
+          valeur={periode}
+          onChange={appliquerFiltre(setPeriode)}
+        />
       </div>
 
       {/* Filtres */}

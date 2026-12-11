@@ -34,6 +34,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { preparerCourbe } from '../lib/calculs';
+import SelecteurVerre from './verre/SelecteurVerre';
 
 const PERIODES = [
   { id: '7J', label: '7 jours', jours: 7, agreger: false },
@@ -41,6 +42,9 @@ const PERIODES = [
   { id: '3M', label: '3 mois', jours: 90, agreger: true },
   { id: 'TOUT', label: 'Tout', jours: null, agreger: true },
 ];
+
+// Options du sélecteur en verre : libellé court affiché, nom complet lu
+const OPTIONS_PERIODE = PERIODES.map((p) => ({ id: p.id, label: p.id, labelLong: p.label }));
 
 function formatDate(dateStr) {
   const d = new Date(dateStr);
@@ -182,7 +186,7 @@ export default function Graphique({
             "
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-4 mb-5">
+            <div className="flex items-start justify-between gap-4 mb-4">
               <div>
                 <p className="t-label">Évolution</p>
                 <h3 id="graphique-titre" className="t-h2 mt-1">
@@ -190,43 +194,28 @@ export default function Graphique({
                 </h3>
               </div>
 
-              <div className="flex items-center gap-1">
-                {/* Sélecteur de période */}
-                <div className="flex items-center gap-1 mr-2 bg-velin-fonce rounded-md p-1">
-                  {PERIODES.map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() => setPeriode(p.id)}
-                      className={`
-                        px-2.5 py-1 rounded-md text-xs font-medium
-                        transition-all duration-200 ease-noble
-                        ${
-                          periode === p.id
-                            ? 'bg-velin-clair text-encre shadow-xs'
-                            : 'text-encre-secondaire hover:text-encre'
-                        }
-                      `}
-                      aria-pressed={periode === p.id}
-                    >
-                      {p.id}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Fermer"
-                  className="
-                    p-2 rounded-md
-                    text-encre-tertiaire hover:text-encre hover:bg-velin-fonce
-                    transition-colors duration-200
-                  "
-                >
-                  <X size={20} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer"
+                className="
+                  grid place-items-center w-11 h-11 -mr-2 -mt-1 shrink-0 rounded-full
+                  text-encre-tertiaire hover:text-encre hover:bg-velin-fonce
+                  transition-colors duration-200
+                "
+              >
+                <X size={20} strokeWidth={1.5} aria-hidden="true" />
+              </button>
             </div>
+
+            {/* Sélecteur de période (verre liquide, comme dans Graphes & Dettes) */}
+            <SelecteurVerre
+              label="Période affichée"
+              options={OPTIONS_PERIODE}
+              valeur={periode}
+              onChange={setPeriode}
+              className="self-start mb-5"
+            />
 
             {/* Courbe */}
             <div className="relative w-full h-56 md:h-64 mb-4">
