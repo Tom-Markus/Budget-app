@@ -57,28 +57,42 @@ const OPACITE_LOIN = 0.2;    // remplissage loin de zéro (près des extrêmes)
 const OPACITE_PRES = 0.03;   // remplissage contre la ligne du zéro
 
 const EPAISSEUR_TRAIT = 2.5;
-const LARGEUR_FONDU = 28;    // px pour passer du vert au rouge (et inversement)
+const LARGEUR_FONDU = 56;    // px pour passer du vert au rouge (et inversement)
 
 const formatDateDefaut = (d) =>
   new Intl.DateTimeFormat('fr-BE', { day: '2-digit', month: '2-digit' }).format(d);
 
-// Au milieu d'un fondu, le trait descend à cette opacité : assez pour rester
-// continu, assez peu pour que le passage d'une couleur à l'autre soit doux.
-const OPACITE_MI_FONDU = 0.3;
+// Au milieu d'un fondu, le trait devient presque transparent : c'est là, et
+// seulement là, que le vert cède la place au rouge. Les deux couleurs ne se
+// touchent qu'à une opacité infime, donc on ne voit pas de frontière.
+const OPACITE_MI_FONDU = 0.03;
+// Étapes de l'estompage : opacité en courbe douce (smoothstep) plutôt qu'en
+// ligne droite, pour un départ et une arrivée sans à-coup.
+const ETAPES_ESTOMPAGE = [0.2, 0.4, 0.6, 0.8];
+const adoucir = (t) => t * t * (3 - 2 * t);
 
 /**
  * Arrêts du trait avec fondu par transparence : à chaque changement de sens,
  * la première couleur s'estompe jusqu'au milieu du fondu, puis la seconde
- * reprend à partir de la même transparence. Aucune couleur mélangée.
+ * réapparaît. Aucune couleur mélangée : vert et rouge uniquement.
  */
 function arretsTransparence(arrets, couleurs) {
   const out = [];
+  const opacite = (t) => 1 - (1 - OPACITE_MI_FONDU) * adoucir(t); // t : 0 → 1 vers le milieu
   arrets.forEach((a, i) => {
     const prec = arrets[i - 1];
     if (prec && prec.sens !== a.sens) {
       const milieu = (prec.offset + a.offset) / 2;
+      // La couleur qui part s'estompe…
+      for (const t of ETAPES_ESTOMPAGE) {
+        out.push({ offset: prec.offset + (milieu - prec.offset) * t, couleur: couleurs[prec.sens], opacite: opacite(t) });
+      }
       out.push({ offset: milieu, couleur: couleurs[prec.sens], opacite: OPACITE_MI_FONDU });
+      // …puis celle qui arrive réapparaît.
       out.push({ offset: milieu, couleur: couleurs[a.sens], opacite: OPACITE_MI_FONDU });
+      for (const t of [...ETAPES_ESTOMPAGE].reverse()) {
+        out.push({ offset: a.offset - (a.offset - milieu) * t, couleur: couleurs[a.sens], opacite: opacite(t) });
+      }
     }
     out.push({ offset: a.offset, couleur: couleurs[a.sens], opacite: 1 });
   });
