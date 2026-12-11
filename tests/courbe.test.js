@@ -1,7 +1,7 @@
 /** Tests des calculs des courbes d'évolution (src/lib/courbe.js). */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { axeVertical, graduationsTemps, sensTroncons, arretsFondu } from '../src/lib/courbe.js'
+import { axeVertical, graduationsTemps, sensTroncons, sansPlat, arretsFondu } from '../src/lib/courbe.js'
 
 test('axe : enveloppe passée en négatif (cas de la capture « Train »)', () => {
   const { domaine, graduations } = axeVertical([0, 1.5, 4.25, 1, -1.25, -4.95, -7.95])
@@ -79,4 +79,11 @@ test('fondu : jamais plus de 45 % d\'un tronçon court', () => {
 test('fondu : rien à dessiner sans largeur', () => {
   assert.deepEqual(arretsFondu([5], [], 20), [])
   assert.deepEqual(arretsFondu([5, 5], ['hausse'], 20), [])
+})
+
+test('plat : garde le sens précédent, ou le suivant au début', () => {
+  assert.deepEqual(sansPlat(['hausse', 'stable', 'baisse', 'stable']), ['hausse', 'hausse', 'baisse', 'baisse'])
+  assert.deepEqual(sansPlat(['stable', 'stable', 'baisse']), ['baisse', 'baisse', 'baisse'])
+  assert.deepEqual(sansPlat(['stable']), ['hausse'])
+  assert.deepEqual(sansPlat([]), [])
 })

@@ -9,6 +9,7 @@
  *                         avec de l'air en haut et en bas, zéro toujours inclus
  *   - graduationsTemps  : dates régulièrement espacées pour l'axe horizontal
  *   - sensTroncons      : la courbe monte, descend ou reste plate entre 2 points
+ *   - sansPlat          : un tronçon plat garde le sens qui le précède
  *   - arretsFondu       : couleurs du trait selon ce sens, avec fondus
  * ----------------------------------------------------------------------------
  */
@@ -124,4 +125,19 @@ export function arretsFondu(xs, sens, fondu) {
   }
   arrets.push({ offset: 1, sens: blocs[blocs.length - 1].sens })
   return arrets
+}
+
+/**
+ * Remplace les tronçons plats par le sens qui les précède (ou, au tout début,
+ * par le premier sens qui suit) : le trait n'a que deux couleurs, celle de la
+ * hausse et celle de la baisse. Une courbe entièrement plate compte comme
+ * une hausse.
+ */
+export function sansPlat(sens) {
+  const premier = sens.find((s) => s !== 'stable') ?? 'hausse'
+  let courant = premier
+  return sens.map((s) => {
+    if (s !== 'stable') courant = s
+    return courant
+  })
 }

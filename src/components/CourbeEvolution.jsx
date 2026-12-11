@@ -11,8 +11,10 @@
  *   - VRAI AXE DU TEMPS : chaque point est placé à sa date. Avant, chaque
  *     mouvement était à égale distance du suivant, quel que soit l'écart.
  *   - TRAIT selon le SENS : vert quand la courbe monte, rouge quand elle
- *     descend, neutre quand elle reste plate, avec un fondu entre les deux,
- *     centré sur le sommet ou le creux.
+ *     descend (une partie plate garde la couleur d'avant). Fondu PAR
+ *     TRANSPARENCE, centré sur le sommet ou le creux : la couleur qui part
+ *     s'estompe, l'autre apparaît. Les deux ne se mélangent jamais (un
+ *     mélange donnerait de l'orange ou du brun) : vert et rouge uniquement.
  *   - REMPLISSAGE selon le SIGNE : `couleurPositive` au-dessus de zéro,
  *     `couleurNegative` en dessous, limite pile sur zéro. Plus marqué loin
  *     de zéro, presque transparent contre la ligne du zéro.
@@ -28,7 +30,6 @@
  *   couleurNegative  — remplissage en dessous de zéro, défaut var(--rouge)
  *   couleurHausse    — trait qui monte, défaut var(--vert)
  *   couleurBaisse    — trait qui descend, défaut var(--rouge)
- *   couleurStable    — trait plat, défaut var(--encre-tertiaire)
  *   formatDate       — (Date) => string, pour l'axe horizontal (défaut jj/mm)
  *   formatValeur     — (nombre, décimales) => string, pour l'axe vertical
  *   largeurAxeY      — largeur réservée aux montants (px)
@@ -49,7 +50,7 @@ import {
   useXAxisScale,
   useYAxisScale,
 } from 'recharts';
-import { axeVertical, graduationsTemps, sensTroncons, arretsFondu } from '../lib/courbe';
+import { axeVertical, graduationsTemps, sensTroncons, sansPlat, arretsFondu } from '../lib/courbe';
 import { formatNombre } from '../lib/formatters';
 
 const OPACITE_LOIN = 0.2;    // remplissage loin de zéro (près des extrêmes)
@@ -58,34 +59,31 @@ const OPACITE_PRES = 0.03;   // remplissage contre la ligne du zéro
 const EPAISSEUR_TRAIT = 2.5;
 const LARGEUR_FONDU = 28;    // px pour passer du vert au rouge (et inversement)
 
-// Un fondu direct vert → rouge passe par un brun terne (mélange en sRGB).
-// Mélangé en OKLCH (comme l'œil perçoit les couleurs), il passe par un ambre
-// lumineux. Navigateur trop ancien pour color-mix : fondu direct.
-const MELANGE_OKLCH =
-  typeof CSS !== 'undefined' && CSS.supports?.('color', 'color-mix(in oklch, red 50%, blue)');
-const ETAPES_FONDU = [0.25, 0.5, 0.75];
+const formatDateDefaut = (d) =>
+  new Intl.DateTimeFormat('fr-BE', { day: '2-digit', month: '2-digit' }).format(d);
 
-/** Arrêts du trait, avec étapes intermédiaires mélangées dans chaque fondu. */
-function arretsAvecMelange(arrets, couleurs) {
+// Au milieu d'un fondu, le trait descend à cette opacité : assez pour rester
+// continu, assez peu pour que le passage d'une couleur à l'autre soit doux.
+const OPACITE_MI_FONDU = 0.3;
+
+/**
+ * Arrêts du trait avec fondu par transparence : à chaque changement de sens,
+ * la première couleur s'estompe jusqu'au milieu du fondu, puis la seconde
+ * reprend à partir de la même transparence. Aucune couleur mélangée.
+ */
+function arretsTransparence(arrets, couleurs) {
   const out = [];
   arrets.forEach((a, i) => {
-    const couleur = couleurs[a.sens];
     const prec = arrets[i - 1];
-    if (MELANGE_OKLCH && prec && prec.sens !== a.sens && a.offset > prec.offset) {
-      for (const e of ETAPES_FONDU) {
-        out.push({
-          offset: prec.offset + (a.offset - prec.offset) * e,
-          couleur: `color-mix(in oklch, ${couleurs[prec.sens]} ${Math.round((1 - e) * 100)}%, ${couleur})`,
-        });
-      }
+    if (prec && prec.sens !== a.sens) {
+      const milieu = (prec.offset + a.offset) / 2;
+      out.push({ offset: milieu, couleur: couleurs[prec.sens], opacite: OPACITE_MI_FONDU });
+      out.push({ offset: milieu, couleur: couleurs[a.sens], opacite: OPACITE_MI_FONDU });
     }
-    out.push({ offset: a.offset, couleur });
+    out.push({ offset: a.offset, couleur: couleurs[a.sens], opacite: 1 });
   });
   return out;
 }
-
-const formatDateDefaut = (d) =>
-  new Intl.DateTimeFormat('fr-BE', { day: '2-digit', month: '2-digit' }).format(d);
 
 /**
  * Dégradés du trait et du remplissage, en PIXELS (userSpaceOnUse) grâce aux
@@ -99,7 +97,7 @@ function DegradesCourbe({ idTrait, idFond, points, sens, min, max, couleurs }) {
   if (!echelleX || !echelleY) return null;
 
   const xs = points.map((p) => echelleX(p.t));
-  const arrets = arretsAvecMelange(arretsFondu(xs, sens, LARGEUR_FONDU), couleurs);
+  const arrets = arretsTransparence(arretsFondu(xs, sens, LARGEUR_FONDU), couleurs);
 
   const yHaut = echelleY(Math.max(max, 0));
   const yBas = Math.max(echelleY(Math.min(min, 0)), yHaut + 1);
@@ -115,9 +113,8 @@ function DegradesCourbe({ idTrait, idFond, points, sens, min, max, couleurs }) {
         y1="0"
         y2="0"
       >
-        {/* En style (et non en attribut) : color-mix y est toujours compris. */}
         {arrets.map((a, i) => (
-          <stop key={i} offset={a.offset} style={{ stopColor: a.couleur }} />
+          <stop key={i} offset={a.offset} stopColor={a.couleur} stopOpacity={a.opacite} />
         ))}
       </linearGradient>
       <linearGradient id={idFond} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={yHaut} y2={yBas}>
@@ -137,7 +134,6 @@ export default function CourbeEvolution({
   couleurNegative = 'var(--rouge)',
   couleurHausse = 'var(--vert)',
   couleurBaisse = 'var(--rouge)',
-  couleurStable = 'var(--encre-tertiaire)',
   formatDate = formatDateDefaut,
   formatValeur = formatNombre,
   largeurAxeY = 44,
@@ -154,11 +150,11 @@ export default function CourbeEvolution({
       .map((p) => ({ ...p, t: new Date(p.date).getTime(), valeur: Number(p.valeur) }))
       .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.valeur))
       .sort((a, b) => a.t - b.t);
-    const sensT = sensTroncons(tries.map((p) => p.valeur));
+    const sensT = sansPlat(sensTroncons(tries.map((p) => p.valeur)));
     // Chaque point retient le sens du tronçon qui y arrive (couleur du point
     // au survol, la même que le trait à cet endroit).
     return {
-      points: tries.map((p, i) => ({ ...p, sens: i > 0 ? sensT[i - 1] : 'stable' })),
+      points: tries.map((p, i) => ({ ...p, sens: sensT[Math.max(0, i - 1)] ?? 'hausse' })),
       sens: sensT,
     };
   }, [donnees]);
@@ -166,7 +162,6 @@ export default function CourbeEvolution({
   const couleurs = {
     hausse: couleurHausse,
     baisse: couleurBaisse,
-    stable: couleurStable,
     positive: couleurPositive,
     negative: couleurNegative,
   };
@@ -246,7 +241,7 @@ export default function CourbeEvolution({
           type="monotone"
           dataKey="valeur"
           baseValue={0}
-          stroke={traitDegrade ? `url(#${idTrait})` : couleurStable}
+          stroke={traitDegrade ? `url(#${idTrait})` : couleurs[sens[0] ?? 'hausse']}
           strokeWidth={EPAISSEUR_TRAIT}
           fill={`url(#${idFond})`}
           dot={false}
@@ -256,7 +251,7 @@ export default function CourbeEvolution({
               cx={cx}
               cy={cy}
               r={5}
-              fill={couleurs[payload?.sens] ?? couleurStable}
+              fill={couleurs[payload?.sens] ?? couleurHausse}
               stroke="var(--velin-clair)"
               strokeWidth={2}
               {...pointActif}
