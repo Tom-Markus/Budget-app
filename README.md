@@ -162,6 +162,7 @@ budget-app/
 │   │   ├── useTheme.js         Lit et bascule le thème clair/sombre
 │   │   ├── useApp.js           Accès à l'état global de l'application
 │   │   ├── useAujourdhui.js    Date du jour qui se met à jour après minuit
+│   │   ├── useFenetreModale.js Fenêtres modales : Échap, focus enfermé, page figée
 │   │   └── useIsDesktop.js     true à partir de 768 px (seuil md: de Tailwind)
 │   │
 │   ├── lib/
@@ -181,6 +182,7 @@ budget-app/
 │   │   ├── programmeTexte.js   Programme du jour ⇄ texte (import par collage, « Partir de mon programme »), testé
 │   │   ├── metaballPhysique.js Physique des bulles du fond (dérive, pointeur, défilement), testée
 │   │   ├── metaballGl.js       Rendu WebGL des bulles (shader : relief, reflets, liseré)
+│   │   ├── statsCabinet.js     Stats des Réglages : catalogue, calculs, choix mémorisé (testé)
 │   │   └── routineApi.js       Routine : lecture/écriture Supabase (habitudes, programme, coches)
 │   │
 │   ├── components/             Composants du design system + composants techniques
@@ -207,6 +209,7 @@ budget-app/
 │   │   ├── Layout.jsx              Navbar + sous-onglets + zone de page (relie au routeur)
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
 │   │   ├── MetaballFond.jsx        Fond animé « or liquide » (WebGL, secours SVG, scène isolée)
+│   │   ├── reglages/               Tuile « Stats du cabinet » + fenêtre de choix des stats
 │   │   ├── routine/                Composants des pages Routine
 │   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête des jours, heures, blocs en cascade, heure actuelle
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)

@@ -16,7 +16,7 @@
  * Données et règles de dates : lib/calendrierBanques.js.
  * ----------------------------------------------------------------------------
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
@@ -24,6 +24,7 @@ import {
   DECISIONS, anneeParDefaut, anneesConnues, banquesDuJour, dateLocale,
 } from '../../lib/calendrierBanques'
 import { dateLocaleISO, grilleDuMois } from '../../lib/routine'
+import { useFenetreModale } from '../../hooks/useFenetreModale'
 
 const TEINTES_BANQUES = {
   bce: 'var(--banque-bce)',
@@ -129,30 +130,7 @@ export default function CalendrierBanquesModal({ ouvert, onFermer }) {
   const nbFed = DECISIONS.fed.filter((d) => d.startsWith(String(annee))).length
 
   // Échap, focus enfermé, page figée derrière, focus rendu à la fermeture.
-  useEffect(() => {
-    if (!ouvert) return undefined
-    const declencheur = document.activeElement
-    const debordement = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    fermerRef.current?.focus()
-
-    function surTouche(e) {
-      if (e.key === 'Escape') { e.preventDefault(); onFermer(); return }
-      if (e.key !== 'Tab' || !fenetreRef.current) return
-      const focusables = [...fenetreRef.current.querySelectorAll('button:not([disabled])')]
-      if (focusables.length === 0) return
-      const premier = focusables[0]
-      const dernier = focusables[focusables.length - 1]
-      if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus() }
-      else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus() }
-    }
-    window.addEventListener('keydown', surTouche)
-    return () => {
-      window.removeEventListener('keydown', surTouche)
-      document.body.style.overflow = debordement
-      if (declencheur instanceof HTMLElement) declencheur.focus()
-    }
-  }, [ouvert, onFermer])
+  useFenetreModale({ ouvert, onFermer, fenetreRef, focusInitialRef: fermerRef })
 
   const boutonIcone = `
     grid place-items-center w-11 h-11 rounded-full shrink-0

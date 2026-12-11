@@ -75,6 +75,15 @@ button {
   }
 }
 
+/* Bascule clair/sombre : tout change dans la même image (ThemeContext pose
+   cette classe le temps d'une image). Sans ça, les éléments qui animent leur
+   couleur — boutons ci-dessus, transition-all… — suivaient en retard. */
+html.theme-bascule *,
+html.theme-bascule *::before,
+html.theme-bascule *::after {
+  transition: none !important;
+}
+
 input {
   font: inherit;
   color: inherit;

@@ -5,18 +5,18 @@
  * + Réimport (avec confirmation).
  * ----------------------------------------------------------------------------
  */
-import { useState, useRef, useMemo, useEffect } from 'react'
-import { LogOut, Download, Upload, FileJson, FileText, RotateCcw, Sun, Moon, TrendingUp, Layers, Calendar, Wallet, ArrowDownCircle, ArrowUpCircle, Activity, Smartphone, PiggyBank } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { LogOut, Download, Upload, FileJson, FileText, RotateCcw, Sun, Moon, Smartphone } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useApp } from '../hooks/useApp'
 import { useToast } from '../hooks/useToast'
 import { useTheme } from '../hooks/useTheme'
 import PopupConfirmation from '../components/PopupConfirmation'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
+import TuileStatsCabinet from '../components/reglages/TuileStatsCabinet'
 import { exporterJson } from '../lib/exportJson'
 import { lireFichierJson, validerImport, appliquerImport } from '../lib/importJson'
 import { remettreAZero } from '../lib/mutations'
-import { formatEuros, formatNombre } from '../lib/formatters'
 import { version as APP_VERSION } from '../../package.json'
 
 // Choix du thème (sélecteur en verre liquide de la carte « Apparence »)
@@ -51,44 +51,9 @@ function BoutonReglage({ onClick, disabled, children, icon: Icon, danger }) {
 
 export default function Reglages() {
   const { user, logout } = useAuth()
-  const { envelopes, mouvements, soldeDe, patrimoine } = useApp()
+  const { envelopes, mouvements } = useApp()
   const { showToast } = useToast()
   const { theme, toggleTheme } = useTheme()
-
-  // --- Stats du cabinet ---
-  const stats = useMemo(() => {
-    const nbEnveloppes = envelopes.filter(e => e.type !== 'total' && !e.archived_at).length
-    const actifs = mouvements.filter(m => !m.is_undone)
-    const nbMouvements = actifs.length
-
-    // Premier mouvement
-    const premier = actifs.reduce((min, m) => {
-      if (!min) return m
-      return new Date(m.created_at) < new Date(min.created_at) ? m : min
-    }, null)
-    const datePremier = premier
-      ? new Date(premier.created_at).toLocaleDateString('fr-BE', {
-          day: 'numeric', month: 'long', year: 'numeric',
-        })
-      : null
-
-    // Mois d'activité uniques
-    const nbMoisActifs = new Set(actifs.map(m => m.created_at.slice(0, 7))).size
-
-    // Cumuls financiers
-    const totalRevenu  = actifs.filter(m => m.type === 'income').reduce((s, m) => s + Number(m.amount ?? 0), 0)
-    const totalDepense = actifs.filter(m => m.type === 'spend').reduce((s, m) => s + Number(m.amount ?? 0), 0)
-
-    // Taux d'épargne : (revenu - dépense) / revenu
-    const tauxEpargne = totalRevenu > 0
-      ? Math.max(0, Math.round(((totalRevenu - totalDepense) / totalRevenu) * 100))
-      : null
-
-    // Patrimoine net courant
-    const patrimoineNet = patrimoine ? soldeDe(patrimoine.id) : null
-
-    return { nbEnveloppes, nbMouvements, datePremier, nbMoisActifs, totalRevenu, totalDepense, patrimoineNet, tauxEpargne }
-  }, [envelopes, mouvements, soldeDe, patrimoine])
 
   // --- PWA install prompt ---
   const [pwaPrompt, setPwaPrompt] = useState(null)
@@ -232,143 +197,8 @@ export default function Reglages() {
             </div>
           </section>
 
-          {/* === Stats du cabinet === */}
-          <section className="surface-velin p-6 md:p-8">
-            <p className="t-label">Historique</p>
-            <h2 className="t-h2 mt-2">Stats du cabinet</h2>
-
-            {/* Grille strictement 2 colonnes — 4 rangées complètes, zéro trou */}
-            <div className="mt-5 grid grid-cols-2 gap-3">
-
-              {/* ── Rangée 1 : Patrimoine | Taux d'épargne ── */}
-
-              {/* Patrimoine net */}
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <Wallet size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[1.4rem] leading-tight tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {stats.patrimoineNet !== null ? formatEuros(stats.patrimoineNet) : '—'}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  Patrimoine net
-                </span>
-              </div>
-
-              {/* Taux d'épargne */}
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <PiggyBank size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[1.4rem] leading-tight tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {stats.tauxEpargne !== null ? `${stats.tauxEpargne} %` : '—'}
-                </span>
-                {/* Mini barre */}
-                {stats.tauxEpargne !== null && (
-                  <div className="w-full h-1.5 rounded-full overflow-hidden"
-                    style={{ background: 'var(--border-fin)' }}>
-                    <div className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${Math.min(stats.tauxEpargne, 100)}%`,
-                        background: stats.tauxEpargne >= 20 ? '#2d7a45'
-                          : stats.tauxEpargne >= 10 ? '#d97706'
-                          : 'var(--rouge)',
-                      }} />
-                  </div>
-                )}
-                <span className="font-sans text-[12px]"
-                  style={{ color: stats.tauxEpargne === null ? 'var(--encre-tertiaire)'
-                    : stats.tauxEpargne >= 20 ? '#2d7a45'
-                    : stats.tauxEpargne >= 10 ? '#d97706'
-                    : 'var(--rouge)' }}>
-                  {stats.tauxEpargne === null ? 'Taux d\'épargne'
-                    : stats.tauxEpargne >= 20 ? 'Bonne épargne ✓'
-                    : stats.tauxEpargne >= 10 ? 'Épargne modérée'
-                    : stats.tauxEpargne > 0 ? 'Épargne faible'
-                    : 'Déficit !'}
-                </span>
-              </div>
-
-              {/* ── Rangée 2 : Total rentré | Total dépensé ── */}
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <ArrowDownCircle size={15} strokeWidth={1.75} style={{ color: '#2d7a45' }} aria-hidden="true" />
-                <span className="font-serif font-semibold text-[1.4rem] leading-tight tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {formatEuros(stats.totalRevenu)}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  Total rentré
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <ArrowUpCircle size={15} strokeWidth={1.75} style={{ color: 'var(--rouge)' }} aria-hidden="true" />
-                <span className="font-serif font-semibold text-[1.4rem] leading-tight tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {formatEuros(stats.totalDepense)}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  Total dépensé
-                </span>
-              </div>
-
-              {/* ── Rangée 3 : Mois d'activité | Enveloppes ── */}
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <Activity size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[2rem] leading-none tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {stats.nbMoisActifs}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  Mois d'activité
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <Layers size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[2rem] leading-none tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {stats.nbEnveloppes}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  {stats.nbEnveloppes <= 1 ? 'Enveloppe' : 'Enveloppes'}
-                </span>
-              </div>
-
-              {/* ── Rangée 4 : Mouvements | Premier mouvement ── */}
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <TrendingUp size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[2rem] leading-none tabular-nums"
-                  style={{ color: 'var(--encre)' }}>
-                  {formatNombre(stats.nbMouvements, 0)}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  {stats.nbMouvements <= 1 ? 'Mouvement' : 'Mouvements'}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2 p-4 rounded-lg border"
-                style={{ background: 'var(--fond-micro)', borderColor: 'var(--border-fin)' }}>
-                <Calendar size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
-                <span className="font-serif font-semibold text-[1rem] leading-snug"
-                  style={{ color: 'var(--encre)' }}>
-                  {stats.datePremier ?? '—'}
-                </span>
-                <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
-                  Premier mouvement
-                </span>
-              </div>
-
-            </div>
-          </section>
+          {/* === Stats du cabinet (choix des stats : bouton en haut à droite) === */}
+          <TuileStatsCabinet />
 
           {/* === À propos === */}
           <section className="surface-velin p-6 md:p-8">

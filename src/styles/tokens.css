@@ -144,6 +144,11 @@
   --banque-bce: #1F4E8C;  /* bleu BCE */
   --banque-fed: #8B2635;  /* bordeaux Fed */
 
+  /* Jauges (taux d'épargne des Réglages) : texte ≥ 4,5:1 sur vélin */
+  --jauge-bon:    #2D7A45;
+  --jauge-moyen:  #9A5B06;
+  --jauge-faible: #C62828;
+
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
@@ -242,6 +247,10 @@
   /* Banques centrales — éclaircies (le bordeaux tombait à ~2:1 sur la nuit) */
   --banque-bce: #6FA8EC;
   --banque-fed: #E07A88;
+
+  --jauge-bon:    #4CC38A;
+  --jauge-moyen:  #E0A040;
+  --jauge-faible: #F2766F;
 
   --overlay-bg:    rgba(0, 0, 0, 0.65);
 
