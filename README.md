@@ -179,6 +179,8 @@ budget-app/
 │   │   ├── importJson.js       Lit, valide et restaure une sauvegarde JSON
 │   │   ├── routine.js          Routine : dates locales, séries, plages horaires de l'agenda (logique pure, testée)
 │   │   ├── programmeTexte.js   Programme du jour ⇄ texte (import par collage, « Partir de mon programme »), testé
+│   │   ├── metaballPhysique.js Physique des bulles du fond (dérive, pointeur, défilement), testée
+│   │   ├── metaballGl.js       Rendu WebGL des bulles (shader : relief, reflets, liseré)
 │   │   └── routineApi.js       Routine : lecture/écriture Supabase (habitudes, programme, coches)
 │   │
 │   ├── components/             Composants du design system + composants techniques
@@ -204,7 +206,7 @@ budget-app/
 │   │   ├── AuthGate.jsx            Affiche l'écran de connexion OU l'application
 │   │   ├── Layout.jsx              Navbar + sous-onglets + zone de page (relie au routeur)
 │   │   ├── CurseurDore.jsx         Curseur personnalisé (point doré + anneau)
-│   │   ├── MetaballFond.jsx        Fond animé « or liquide » (bulles + filtre SVG, scène isolée)
+│   │   ├── MetaballFond.jsx        Fond animé « or liquide » (WebGL, secours SVG, scène isolée)
 │   │   ├── routine/                Composants des pages Routine
 │   │   │   ├── Agenda.jsx              Grille de l'agenda : en-tête des jours, heures, blocs en cascade, heure actuelle
 │   │   │   ├── FormulaireBloc.jsx      Fenêtre d'ajout / modification d'un bloc (un ou plusieurs jours)
