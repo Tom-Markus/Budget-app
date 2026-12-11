@@ -420,8 +420,9 @@ export default function GraphesEtDettes() {
             <p className="t-meta italic text-center pb-2">Pas encore d'historique</p>
           )}
           <div style={{ height: !aHistorique ? '85%' : '100%' }}>
-            {/* Encre au-dessus de zéro (le Patrimoine ne peut pas passer
-                en négatif : la dépense est bloquée avant). */}
+            {/* Trait vert quand il monte, rouge quand il baisse. Remplissage
+                à l'encre : le Patrimoine ne peut pas passer en négatif (la
+                dépense est bloquée avant). */}
             <CourbeEvolution
               donnees={courbeAffichee}
               tooltip={<CourbeTooltip />}

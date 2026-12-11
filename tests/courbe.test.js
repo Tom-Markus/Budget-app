@@ -1,7 +1,7 @@
 /** Tests des calculs des courbes d'évolution (src/lib/courbe.js). */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { axeVertical, graduationsTemps } from '../src/lib/courbe.js'
+import { axeVertical, graduationsTemps, sensTroncons, arretsFondu } from '../src/lib/courbe.js'
 
 test('axe : enveloppe passée en négatif (cas de la capture « Train »)', () => {
   const { domaine, graduations } = axeVertical([0, 1.5, 4.25, 1, -1.25, -4.95, -7.95])
@@ -43,4 +43,40 @@ test('axe : courbe plate à zéro (pas d\'historique)', () => {
 test('temps : dates régulièrement espacées, bornes incluses', () => {
   assert.deepEqual(graduationsTemps(0, 300, 4), [0, 100, 200, 300])
   assert.deepEqual(graduationsTemps(50, 50), [50])
+})
+
+test('sens : monte, descend, plat', () => {
+  assert.deepEqual(sensTroncons([0, 4, 1, 1, 3]), ['hausse', 'baisse', 'stable', 'hausse'])
+  assert.deepEqual(sensTroncons([5]), [])
+})
+
+test('fondu : centré sur le sommet, couleurs visibles de chaque côté', () => {
+  // monte de 0 à 100 px, descend de 100 à 200 px, fondu de 20 px
+  const a = arretsFondu([0, 100, 200], ['hausse', 'baisse'], 20)
+  assert.deepEqual(a, [
+    { offset: 0, sens: 'hausse' },
+    { offset: 0.45, sens: 'hausse' },
+    { offset: 0.55, sens: 'baisse' },
+    { offset: 1, sens: 'baisse' },
+  ])
+})
+
+test('fondu : tronçons de même sens fusionnés, largeur nulle ignorée', () => {
+  // deux baisses au même instant (x = 50) puis encore une baisse
+  const a = arretsFondu([0, 50, 50, 100], ['baisse', 'baisse', 'baisse'], 20)
+  assert.deepEqual(a, [{ offset: 0, sens: 'baisse' }, { offset: 1, sens: 'baisse' }])
+})
+
+test('fondu : jamais plus de 45 % d\'un tronçon court', () => {
+  const a = arretsFondu([0, 10, 200], ['hausse', 'baisse'], 40)
+  // demi-fondu limité à 4,5 px (45 % de 10 px) au lieu de 20 px
+  assert.equal(a[1].offset, 5.5 / 200)
+  assert.equal(a[2].offset, 14.5 / 200)
+  // offsets toujours croissants
+  for (let i = 1; i < a.length; i++) assert.ok(a[i].offset >= a[i - 1].offset)
+})
+
+test('fondu : rien à dessiner sans largeur', () => {
+  assert.deepEqual(arretsFondu([5], [], 20), [])
+  assert.deepEqual(arretsFondu([5, 5], ['hausse'], 20), [])
 })

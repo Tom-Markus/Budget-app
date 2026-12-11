@@ -8,6 +8,8 @@
  *   - axeVertical       : bornes et graduations « rondes » de l'axe vertical,
  *                         avec de l'air en haut et en bas, zéro toujours inclus
  *   - graduationsTemps  : dates régulièrement espacées pour l'axe horizontal
+ *   - sensTroncons      : la courbe monte, descend ou reste plate entre 2 points
+ *   - arretsFondu       : couleurs du trait selon ce sens, avec fondus
  * ----------------------------------------------------------------------------
  */
 
@@ -68,4 +70,58 @@ export function graduationsTemps(debut, fin, nb = 4) {
   const out = []
   for (let i = 0; i < nb; i++) out.push(Math.round(debut + ((fin - debut) * i) / (nb - 1)))
   return out
+}
+
+/**
+ * Sens de chaque tronçon entre deux points consécutifs.
+ * @returns array de 'hausse' | 'baisse' | 'stable' (longueur n - 1)
+ */
+export function sensTroncons(valeurs) {
+  const out = []
+  for (let i = 1; i < valeurs.length; i++) {
+    const d = valeurs[i] - valeurs[i - 1]
+    out.push(d > 1e-9 ? 'hausse' : d < -1e-9 ? 'baisse' : 'stable')
+  }
+  return out
+}
+
+/**
+ * Arrêts du dégradé HORIZONTAL du trait : la couleur suit le sens de la
+ * courbe (monte, descend, plat) et passe de l'une à l'autre en fondu, centré
+ * sur le point où le sens change (un sommet, un creux…).
+ *
+ * Les tronçons voisins de même sens sont fusionnés ; les tronçons de largeur
+ * nulle (deux mouvements au même instant) sont ignorés. Le fondu ne mange
+ * jamais plus de 45 % d'un tronçon : chaque couleur reste visible.
+ *
+ * @param xs      positions horizontales des points (px, croissantes)
+ * @param sens    sens des tronçons (sensTroncons), longueur xs.length - 1
+ * @param fondu   largeur maximale d'un fondu (px)
+ * @returns array of { offset: 0→1, sens }  ([] si rien à dessiner)
+ */
+export function arretsFondu(xs, sens, fondu) {
+  const debut = xs[0]
+  const fin = xs[xs.length - 1]
+  if (!(fin > debut)) return []
+  const blocs = []
+  for (let i = 0; i < sens.length; i++) {
+    const x0 = xs[i]
+    const x1 = xs[i + 1]
+    if (!(x1 > x0)) continue
+    const dernier = blocs[blocs.length - 1]
+    if (dernier && dernier.sens === sens[i]) dernier.x1 = x1
+    else blocs.push({ x0, x1, sens: sens[i] })
+  }
+  if (blocs.length === 0) return []
+  const part = (x) => (x - debut) / (fin - debut)
+  const arrets = [{ offset: 0, sens: blocs[0].sens }]
+  for (let k = 1; k < blocs.length; k++) {
+    const avant = blocs[k - 1]
+    const apres = blocs[k]
+    const demi = Math.min(fondu / 2, 0.45 * (avant.x1 - avant.x0), 0.45 * (apres.x1 - apres.x0))
+    arrets.push({ offset: part(apres.x0 - demi), sens: avant.sens })
+    arrets.push({ offset: part(apres.x0 + demi), sens: apres.sens })
+  }
+  arrets.push({ offset: 1, sens: blocs[blocs.length - 1].sens })
+  return arrets
 }
