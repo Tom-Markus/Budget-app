@@ -140,6 +140,10 @@
   --camembert-7: #3D6E6E;  /* sarcelle */
   --camembert-8: #5C4E28;  /* olive */
 
+  /* Banques centrales (widget News + calendrier) — texte ≥ 7:1 sur le vélin */
+  --banque-bce: #1F4E8C;  /* bleu BCE */
+  --banque-fed: #8B2635;  /* bordeaux Fed */
+
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
@@ -234,6 +238,10 @@
   --camembert-6: #C9824E;
   --camembert-7: #6BB0B0;
   --camembert-8: #A8945A;
+
+  /* Banques centrales — éclaircies (le bordeaux tombait à ~2:1 sur la nuit) */
+  --banque-bce: #6FA8EC;
+  --banque-fed: #E07A88;
 
   --overlay-bg:    rgba(0, 0, 0, 0.65);
 

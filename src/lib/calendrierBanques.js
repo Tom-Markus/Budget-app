@@ -84,3 +84,41 @@ export function restantesDansLAnnee(dates, iso, maintenant = new Date()) {
 export function anneeAAjouter(dates, maintenant = new Date()) {
   return Math.max(Number(dates[dates.length - 1].slice(0, 4)) + 1, maintenant.getFullYear())
 }
+
+// ----------------------------------------------------------------------------
+// Calendrier annuel (pop-up du widget)
+// ----------------------------------------------------------------------------
+
+/** Années présentes dans le calendrier, triées : [2026, 2027]. */
+export function anneesConnues() {
+  const annees = new Set()
+  for (const dates of Object.values(DECISIONS)) {
+    for (const d of dates) annees.add(Number(d.slice(0, 4)))
+  }
+  return [...annees].sort((a, b) => a - b)
+}
+
+/** « AAAA-MM-JJ » → banques qui annoncent leurs taux ce jour-là (['bce'], ['bce', 'fed']…). */
+export function banquesDuJour(iso) {
+  return Object.keys(DECISIONS).filter((banque) => DECISIONS[banque].includes(iso))
+}
+
+/**
+ * Année ouverte par défaut dans le calendrier : celle qui a le plus de
+ * décisions encore à venir. En décembre 2026 : 2027 (15 à venir) plutôt que
+ * 2026 (1 seule). À égalité, la plus proche.
+ */
+export function anneeParDefaut(maintenant = new Date()) {
+  const aujourdhui = debutDuJour(maintenant)
+  const annees = anneesConnues()
+  let meilleure = annees[annees.length - 1]
+  let max = -1
+  for (const annee of annees) {
+    const aVenir = Object.values(DECISIONS)
+      .flat()
+      .filter((d) => d.startsWith(String(annee)) && dateLocale(d) >= aujourdhui).length
+    if (aVenir > max) { max = aVenir; meilleure = annee }
+  }
+  // Tout est passé : la dernière année connue (la plus récente).
+  return max > 0 ? meilleure : annees[annees.length - 1]
+}

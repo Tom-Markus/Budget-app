@@ -1,4 +1,6 @@
-import { Landmark } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { CalendarDays, Landmark } from 'lucide-react'
+import CalendrierBanquesModal from './CalendrierBanquesModal'
 import {
   DECISIONS, anneeAAjouter, dateLocale, joursAvant, prochaineDecision, restantesDansLAnnee,
 } from '../../lib/calendrierBanques'
@@ -11,10 +13,10 @@ const FED_INFO = { nom: 'Réserve Fédérale',           type: 'fed' }
 
 // Composant défini au niveau module (pas dans le rendu du parent : un
 // composant recréé à chaque render perd état et animations).
-// Couleurs via --nuit-clair (remappée en thème sombre) pour rester lisibles.
+// Couleurs --banque-bce / --banque-fed (tokens.css, éclaircies en thème sombre).
 function Row({ sigle, info, dates }) {
   const dateStr = prochaineDecision(dates)
-  const teinte = info.type === 'bce' ? 'var(--nuit-clair)' : 'var(--bordeaux-clair)'
+  const teinte = info.type === 'bce' ? 'var(--banque-bce)' : 'var(--banque-fed)'
   const jours = dateStr ? joursAvant(dateStr) : null
   const restant = dateStr ? restantesDansLAnnee(dates, dateStr) : 0
   const date = dateStr
@@ -65,6 +67,9 @@ function Row({ sigle, info, dates }) {
 }
 
 export function WidgetBceFed() {
+  const [calendrierOuvert, setCalendrierOuvert] = useState(false)
+  const fermerCalendrier = useCallback(() => setCalendrierOuvert(false), [])
+
   return (
     <div className="surface-velin liserer-signature p-5 h-full flex flex-col justify-center">
       <div className="flex items-center gap-2 mb-3">
@@ -75,9 +80,28 @@ export function WidgetBceFed() {
       </div>
       <Row sigle="BCE" info={BCE_INFO} dates={DECISIONS.bce} />
       <Row sigle="FED" info={FED_INFO} dates={DECISIONS.fed} />
-      <p className="text-[10px] font-sans text-encre-tertiaire/35 mt-2.5">
-        Calendrier indicatif · jour de l’annonce des taux
-      </p>
+      <div className="flex items-center justify-between gap-2 mt-2.5">
+        <p className="text-[10px] font-sans text-encre-tertiaire/35">
+          Calendrier indicatif · jour de l’annonce des taux
+        </p>
+        {/* Calendrier de l'année. Zone tactile 44 px, marges négatives pour
+            ne pas agrandir la ligne. */}
+        <button
+          type="button"
+          onClick={() => setCalendrierOuvert(true)}
+          aria-haspopup="dialog"
+          aria-label="Voir le calendrier de l’année des réunions BCE et Fed"
+          title="Calendrier de l’année"
+          className="
+            -my-3 -mr-2.5 grid place-items-center w-11 h-11 shrink-0 rounded-full
+            text-encre-tertiaire hover:text-or hover:bg-velin-fonce
+            transition-colors duration-200
+          "
+        >
+          <CalendarDays size={17} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </div>
+      <CalendrierBanquesModal ouvert={calendrierOuvert} onFermer={fermerCalendrier} />
     </div>
   )
 }

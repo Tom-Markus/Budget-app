@@ -5,7 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  DECISIONS, anneeAAjouter, dateLocale, joursAvant, prochaineDecision, restantesDansLAnnee,
+  DECISIONS, anneeAAjouter, anneeParDefaut, anneesConnues, banquesDuJour, dateLocale, joursAvant,
+  prochaineDecision, restantesDansLAnnee,
 } from '../src/lib/calendrierBanques.js'
 
 const LE = (annee, mois, jour, heure = 10) => new Date(annee, mois - 1, jour, heure)
@@ -61,4 +62,20 @@ test('restantesDansLAnnee : ne mélange pas les années', () => {
 test('anneeAAjouter : année après la dernière connue, jamais dans le passé', () => {
   assert.equal(anneeAAjouter(DECISIONS.fed, LE(2027, 11, 20)), 2028)
   assert.equal(anneeAAjouter(['2027-11-17'], LE(2030, 3, 1)), 2030)
+})
+
+test('anneesConnues : 2026 et 2027', () => {
+  assert.deepEqual(anneesConnues(), [2026, 2027])
+})
+
+test('banquesDuJour : BCE, Fed ou aucune', () => {
+  assert.deepEqual(banquesDuJour('2027-02-04'), ['bce'])
+  assert.deepEqual(banquesDuJour('2027-01-27'), ['fed'])
+  assert.deepEqual(banquesDuJour('2027-01-28'), [])
+})
+
+test('anneeParDefaut : l’année qui a le plus de décisions à venir', () => {
+  assert.equal(anneeParDefaut(LE(2026, 12, 11)), 2027)
+  assert.equal(anneeParDefaut(LE(2026, 3, 1)), 2027) // 2026 : 10 à venir, 2027 : 15
+  assert.equal(anneeParDefaut(LE(2028, 1, 1)), 2027) // tout est passé : la dernière connue
 })
