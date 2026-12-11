@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   calculerSoldes, calculerARepartir, simulerAnnulationSure, reconstruireHistorique,
+  donneesAnneauDecouverts,
 } from '../src/lib/calculs.js'
 import { parseMontant, formatEuros, formatEurosSigne, formatNombre } from '../src/lib/formatters.js'
 
@@ -155,4 +156,25 @@ test('formatNombre : décimales au choix', () => {
 
 test('parseMontant relit ce que formatNombre écrit', () => {
   assert.equal(parseMontant(formatNombre(1234567.89)), 1234567.89)
+})
+
+// --- Anneau des découverts (camembert) -------------------------------------
+test('anneau : un arc par découvert + un reste invisible', () => {
+  const arcs = donneesAnneauDecouverts([{ nom: 'Sorties', valeur: -50 }], 900)
+  assert.deepEqual(arcs, [
+    { nom: 'Sorties', valeur: 50, solde: -50, vide: false },
+    { nom: '', valeur: 850, solde: 0, vide: true },
+  ])
+})
+
+test('anneau : rien à dessiner sans découvert ou sans parts', () => {
+  assert.deepEqual(donneesAnneauDecouverts([], 900), [])
+  assert.deepEqual(donneesAnneauDecouverts([{ nom: 'X', valeur: 20 }], 900), [])
+  assert.deepEqual(donneesAnneauDecouverts([{ nom: 'X', valeur: -20 }], 0), [])
+})
+
+test('anneau : découverts ≥ total → tour complet, pas de reste négatif', () => {
+  const arcs = donneesAnneauDecouverts([{ nom: 'A', valeur: -60 }, { nom: 'B', valeur: -60 }], 100)
+  assert.equal(arcs.length, 2)
+  assert.ok(arcs.every(a => !a.vide))
 })

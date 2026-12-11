@@ -301,3 +301,27 @@ export function preparerCourbe(points, jours, agregerParJour) {
 
   return serie.map(pt => ({ date: new Date(pt.t).toISOString(), valeur: pt.valeur }))
 }
+/**
+ * Données de l'anneau rouge posé autour du camembert : un arc par enveloppe
+ * en négatif, à la même échelle que les parts (|découvert| / total des parts),
+ * puis un arc invisible qui complète le tour.
+ *
+ * Le camembert ne peut pas dessiner une part négative : sans cet anneau, une
+ * enveloppe à découvert disparaîtrait sans laisser de trace.
+ *
+ * @param decouverts  array of { nom, valeur } avec valeur < 0
+ * @param totalParts  somme des parts positives du camembert
+ * @returns array of { nom, valeur, solde, vide }  ([] s'il n'y a rien à dessiner)
+ */
+export function donneesAnneauDecouverts(decouverts, totalParts) {
+  const arcs = decouverts
+    .filter(d => d.valeur < 0)
+    .map(d => ({ nom: d.nom, valeur: -d.valeur, solde: d.valeur, vide: false }))
+  if (arcs.length === 0 || !(totalParts > 0)) return []
+  const somme = arcs.reduce((acc, a) => acc + a.valeur, 0)
+  // Garde-fou : des découverts plus grands que le total (impossible tant que
+  // le Patrimoine reste ≥ 0) font juste un tour complet, sans déborder.
+  const reste = auCentime(totalParts - somme)
+  if (reste > 0) arcs.push({ nom: '', valeur: reste, solde: 0, vide: true })
+  return arcs
+}
