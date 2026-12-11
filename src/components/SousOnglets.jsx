@@ -94,6 +94,10 @@ export default function SousOnglets({ groupe, pageActive }) {
             rounded-full overflow-x-auto scrollbar-none
           "
         >
+          {/* Une seule pastille, mesurée dans CETTE barre : le retour en
+              haut de page au changement de sous-onglet ne la fait plus
+              « venir du bas » (voir PastilleVerre). */}
+          <PastilleVerre actif={pageActive?.id} />
           {onglets.map((page) => {
             const actif = page.id === pageActive?.id
             return (
@@ -103,6 +107,7 @@ export default function SousOnglets({ groupe, pageActive }) {
                 role="tab"
                 id={`onglet-${page.id}`}
                 aria-selected={actif}
+                data-pastille={actif ? 'actif' : 'option'}
                 aria-controls={ID_PANNEAU_SOUS_ONGLET}
                 tabIndex={actif ? 0 : -1}
                 className={`
@@ -115,11 +120,6 @@ export default function SousOnglets({ groupe, pageActive }) {
                   ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
                 `}
               >
-                {/* layoutId propre à la catégorie : en passant de Money à
-                    Routine, la pastille ne glisse pas depuis l'onglet actif
-                    de l'ancienne barre (Framer Motion relie tous les
-                    éléments qui partagent un layoutId, même démontés). */}
-                {actif && <PastilleVerre layoutId={`sous-onglet-pastille-${groupe.id}`} />}
                 <span className="relative">{page.label}</span>
               </Link>
             )

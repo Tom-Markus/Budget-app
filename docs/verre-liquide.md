@@ -22,7 +22,8 @@ jetons `--verre-*` ou au fond `MetaballFond`.
 | Jetons `--verre-*` | `src/styles/tokens.css` (clair **et** `[data-theme="dark"]`) | Toutes les valeurs : fond, bord, arête, brillance, reflets, ombre, flou, pastille |
 | `.verre-liquide` | `src/styles/globals.css` | La capsule : fond translucide + flou de l'arrière-plan + arête lumineuse (`::before`) + brillance (`::after`) |
 | `.verre-liquide-pastille` | `src/styles/globals.css` | La pastille plus dense qui marque l'option active |
-| `<PastilleVerre layoutId>` | `src/components/verre/PastilleVerre.jsx` | La pastille animée (glisse d'une option à l'autre, ressort Framer Motion) |
+| `<PastilleVerre actif>` | `src/components/verre/PastilleVerre.jsx` | La pastille animée (glisse d'une option à l'autre, ressort Framer Motion) |
+| `<IndicateurGlissant>` | `src/components/IndicateurGlissant.jsx` | Le moteur commun : mesure l'option active **dans sa barre** et y fait glisser l'indicateur (pastilles de verre, traits dorés de la navigation) |
 | `<SelecteurVerre>` | `src/components/verre/SelecteurVerre.jsx` | Sélecteur prêt à l'emploi (boutons à bascule) |
 | `<BoutonVerre>` + `.verre-bouton` | `src/components/verre/BoutonVerre.jsx`, `globals.css` | Bouton secondaire en verre (44 px, focus, enfoncement au toucher) |
 | `.verre-dense` + jetons `--verre-fond-dense`, `--verre-flou-dense` | `globals.css`, `tokens.css` | Verre plus couvrant pour ce qui flotte au-dessus du **contenu** (notifications) |
@@ -118,12 +119,25 @@ couvrant et un flou plus fort (toujours **flou seul**, règle 1).
 
 ### Une pastille dans un composant maison
 
+Une seule pastille par barre, posée en **premier enfant** de la barre. Chaque
+option est un enfant direct de la barre et porte `data-pastille` :
+
 ```jsx
-<button className="relative …">
-  {actif && <PastilleVerre layoutId={idUnique} />}
-  <span className="relative">Libellé</span>   {/* relative : passe devant la pastille */}
-</button>
+<div className="verre-liquide relative flex rounded-full …">
+  <PastilleVerre actif={valeurActive} />
+  {options.map((option) => (
+    <button
+      key={option.valeur}
+      data-pastille={option.valeur === valeurActive ? 'actif' : 'option'}
+      className="relative …"
+    >
+      <span className="relative">{option.label}</span>   {/* relative : passe devant la pastille */}
+    </button>
+  ))}
+</div>
 ```
+
+La barre doit être `relative` (la pastille s'y positionne en `absolute`).
 
 ---
 
@@ -150,15 +164,21 @@ couvrant et un flou plus fort (toujours **flou seul**, règle 1).
    les place entre le fond de l'élément et son contenu. Ne pas réutiliser
    `::before`/`::after` d'un élément `.verre-liquide` pour autre chose.
 
-5. **Un `layoutId` unique par barre.** Framer Motion relie tous les éléments
-   qui partagent un `layoutId`, **même si l'ancien vient d'être démonté** :
-   la nouvelle pastille glisse alors depuis l'ancienne. Bug réel : en passant
-   de Money à Routine, la pastille arrivait en se déformant depuis l'onglet
-   actif de Money. Changer la `key` du composant ne suffit pas.
-   - `SelecteurVerre` génère son `layoutId` avec `useId()` ;
-   - `SousOnglets` utilise `sous-onglet-pastille-<id de la catégorie>` ;
-   - le sélecteur de jours de Sport utilise `sport-jour-pastille` ;
-   - les onglets de News (téléphone) utilisent `news-onglet-pastille`.
+5. **Pas de `layoutId` pour une pastille ou un trait qui glisse : utiliser
+   `IndicateurGlissant`** (ou `PastilleVerre`, qui s'appuie dessus).
+   Deux bugs réels avec `layoutId` :
+   - Framer Motion relie tous les éléments qui partagent un `layoutId`,
+     **même si l'ancien vient d'être démonté** : en passant de Money à
+     Routine, la pastille arrivait depuis l'onglet actif de Money ;
+   - il mesure les positions **sur la page entière**. Or la barre des
+     sous-onglets est collante (`sticky`), la barre du bas est fixe, et
+     `Layout.jsx` remonte en haut de la page à chaque changement d'onglet :
+     la pastille (et le trait doré du bas) arrivait « du bas », avec un
+     décalage égal au défilement (jusqu'à ~800 px mesurés).
+   `IndicateurGlissant` mesure l'option active **à l'intérieur de sa propre
+   barre** (`offsetLeft`/`offsetTop`) : le défilement ne compte plus, et
+   chaque pastille ne peut glisser que dans sa barre. Au premier affichage et
+   au redimensionnement, elle se place sans glisser.
 
 6. **Pas de verre dans du verre**, et méfiance avec un parent en `filter`,
    `mask`, `clip-path`, `mix-blend-mode` ou `opacity < 1`. D'après la norme
@@ -180,7 +200,8 @@ couvrant et un flou plus fort (toujours **flou seul**, règle 1).
    groupe. Les replis existent déjà, ne pas les retirer :
    - navigateur sans `backdrop-filter` → fond opaque (`--verre-fond-opaque`) ;
    - réglage système « Réduire la transparence » → verre opaque, sans flou ;
-   - « Réduire les animations » → pastille sans glissement (`MotionConfig`).
+   - « Réduire les animations » → pastille sans glissement (`useReducedMotion`
+     dans `IndicateurGlissant`, `MotionConfig` ailleurs).
 
 ---
 

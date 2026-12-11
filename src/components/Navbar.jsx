@@ -24,8 +24,8 @@
  * Stack : Tailwind + Framer Motion + Lucide
  * ----------------------------------------------------------------------------
  */
-import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import IndicateurGlissant from './IndicateurGlissant';
 import {
   GROUPES_PRINCIPAUX,
   GROUPE_REGLAGES,
@@ -33,6 +33,23 @@ import {
 } from '../lib/navigation';
 
 const TRANSITION_INDICATEUR = { duration: 0.3, ease: [0.32, 0.72, 0, 1] };
+
+// Traits dorés des catégories actives (IndicateurGlissant) : lien actif
+// marqué data-indicateur="actif", mesuré dans sa barre.
+const CIBLE_INDICATEUR = '[data-indicateur="actif"]';
+
+/** Barre du haut (PC) : trait de 1 px, 6 px au-dessus du bas du lien, sous le texte. */
+function traitSousLeTexte(lien, element) {
+  const style = getComputedStyle(element);
+  const gauche = parseFloat(style.paddingLeft) || 0;
+  const droite = parseFloat(style.paddingRight) || 0;
+  return { x: lien.x + gauche, y: lien.y + lien.height - 7, width: lien.width - gauche - droite, height: 1 };
+}
+
+/** Barre du bas (téléphone) : trait de 2 px collé en haut, 16 px de marge de chaque côté. */
+function traitEnHaut(lien) {
+  return { x: lien.x + 16, y: 0, width: lien.width - 32, height: 2 };
+}
 
 function formatDateLongue(date) {
   return new Intl.DateTimeFormat('fr-BE', {
@@ -220,9 +237,17 @@ export default function Navbar({
           </Link>
 
           <nav
-            className="flex-1 min-w-0 flex items-center justify-center gap-0.5 lg:gap-1"
+            className="relative flex-1 min-w-0 flex items-center justify-center gap-0.5 lg:gap-1"
             aria-label="Navigation principale"
           >
+            {/* Trait doré sous la catégorie active, mesuré dans cette barre */}
+            <IndicateurGlissant
+              actif={groupeActif?.id}
+              cible={CIBLE_INDICATEUR}
+              placer={traitSousLeTexte}
+              transition={TRANSITION_INDICATEUR}
+              className="bg-or"
+            />
             {GROUPES_PRINCIPAUX.map((groupe) => {
               const actif = groupe.id === groupeActif?.id;
               return (
@@ -230,6 +255,7 @@ export default function Navbar({
                   key={groupe.id}
                   to={lienDuGroupe(groupe, groupeActif, pageActive)}
                   aria-current={actif ? 'page' : undefined}
+                  data-indicateur={actif ? 'actif' : undefined}
                   className={`
                     relative inline-flex items-center min-h-[44px] px-3 lg:px-4
                     t-label-noble text-[1rem] whitespace-nowrap
@@ -240,14 +266,6 @@ export default function Navbar({
                   `}
                 >
                   {groupe.label}
-                  {actif && (
-                    <motion.span
-                      layoutId="nav-principale-trait"
-                      className="absolute left-3 right-3 lg:left-4 lg:right-4 bottom-1.5 h-px bg-or"
-                      transition={TRANSITION_INDICATEUR}
-                      aria-hidden="true"
-                    />
-                  )}
                 </Link>
               );
             })}
@@ -300,7 +318,18 @@ export default function Navbar({
           aria-hidden="true"
         />
 
-        <ul className="flex items-stretch">
+        {/* relative : la barre des liens, dans laquelle se mesure le trait */}
+        <ul className="relative flex items-stretch">
+          {/* Trait doré au-dessus de la catégorie active (barre FIXE : avec
+              un layoutId, il venait du haut de la page au changement de
+              catégorie après un défilement — voir IndicateurGlissant) */}
+          <IndicateurGlissant
+            actif={groupeActif?.id}
+            cible={CIBLE_INDICATEUR}
+            placer={traitEnHaut}
+            transition={TRANSITION_INDICATEUR}
+            className="rounded-b-full bg-or"
+          />
           {GROUPES_PRINCIPAUX.map((groupe) => {
             const Icon = groupe.icon;
             const actif = groupe.id === groupeActif?.id;
@@ -312,6 +341,7 @@ export default function Navbar({
                   // Libellé court affiché (« News ») : le nom complet reste
                   // annoncé aux lecteurs d'écran.
                   aria-label={groupe.labelCourt ? groupe.label : undefined}
+                  data-indicateur={actif ? 'actif' : undefined}
                   className={`
                     relative flex flex-col items-center justify-center gap-1
                     w-full min-h-[60px] py-2
@@ -324,14 +354,6 @@ export default function Navbar({
                   <span className="text-[11px] leading-none uppercase tracking-wider font-medium">
                     {groupe.labelCourt ?? groupe.label}
                   </span>
-                  {actif && (
-                    <motion.span
-                      layoutId="nav-bas-trait"
-                      className="absolute top-0 left-4 right-4 h-0.5 rounded-b-full bg-or"
-                      transition={TRANSITION_INDICATEUR}
-                      aria-hidden="true"
-                    />
-                  )}
                 </Link>
               </li>
             );

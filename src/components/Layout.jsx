@@ -106,9 +106,9 @@ export default function Layout() {
         />
 
         {/* Clé = catégorie : la barre est recréée à chaque changement de
-            catégorie. Le layoutId de la pastille dépend aussi de la catégorie
-            (voir SousOnglets) : sans lui, la clé ne suffit pas, la pastille
-            glisserait depuis l'onglet actif de l'ancienne barre. */}
+            catégorie. Sa pastille est mesurée dans la barre elle-même
+            (IndicateurGlissant) : elle apparaît en place sans glisser depuis
+            l'ancienne barre. */}
         {avecSousOnglets && (
           <SousOnglets key={groupe.id} groupe={groupe} pageActive={page} />
         )}

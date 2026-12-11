@@ -35,13 +35,9 @@
  * Le guide complet (règles anti-bug) : docs/verre-liquide.md.
  * ----------------------------------------------------------------------------
  */
-import { useId } from 'react'
 import PastilleVerre from './PastilleVerre'
 
 export default function SelecteurVerre({ label, options, valeur, onChange, className = '', iconesToujours = false }) {
-  // Un layoutId par instance : deux sélecteurs sur la même page ne se
-  // volent pas leur pastille.
-  const layoutId = `pastille-${useId()}`
 
   return (
     <div
@@ -49,6 +45,7 @@ export default function SelecteurVerre({ label, options, valeur, onChange, class
       aria-label={label}
       className={`verre-liquide inline-flex gap-1 p-[3px] rounded-full ${className}`}
     >
+      <PastilleVerre actif={valeur} />
       {options.map(({ id, label: texte, labelLong, Icone }) => {
         const actif = id === valeur
         return (
@@ -56,6 +53,7 @@ export default function SelecteurVerre({ label, options, valeur, onChange, class
             key={id}
             type="button"
             aria-pressed={actif}
+            data-pastille={actif ? 'actif' : 'option'}
             aria-label={labelLong}
             title={labelLong}
             onClick={() => onChange(id)}
@@ -67,7 +65,6 @@ export default function SelecteurVerre({ label, options, valeur, onChange, class
               ${actif ? 'text-encre' : 'text-encre-secondaire hover:text-encre'}
             `}
           >
-            {actif && <PastilleVerre layoutId={layoutId} />}
             <span className="relative inline-flex items-center gap-1.5">
               {Icone && <Icone size={15} aria-hidden="true" className={iconesToujours ? 'block' : 'hidden md:block'} />}
               {texte}

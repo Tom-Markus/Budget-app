@@ -1565,8 +1565,8 @@ export default function Sport() {
 
       {/* Sélecteur semaine : capsule de verre liquide posée sur le fond doré
           (même famille que les sous-onglets de Money et Routine). La
-          pastille de verre glisse sous le jour choisi ; layoutId propre à
-          cette barre (règle 5 de docs/verre-liquide.md). Texte en encre :
+          pastille de verre glisse sous le jour choisi, mesurée dans cette
+          barre (règle 5 de docs/verre-liquide.md). Texte en encre :
           la couleur de la séance se lit déjà dans le titre juste en dessous
           (et l'or ou le bleu sur la pastille claire se liraient mal). */}
       <div
@@ -1574,6 +1574,7 @@ export default function Sport() {
         aria-label="Jour de la semaine"
         className="verre-liquide flex gap-0.5 p-[3px] rounded-full"
       >
+        <PastilleVerre actif={jourActifId} />
         {JOURS.map((jour) => {
           const isActive = jour.id === jourActifId
           const isToday = jour.id === JOURS[getTodayIndex()].id
@@ -1583,10 +1584,10 @@ export default function Sport() {
               type="button"
               onClick={() => setJourActifId(jour.id)}
               aria-pressed={isActive}
+              data-pastille={isActive ? 'actif' : 'option'}
               aria-label={`${jour.id[0].toUpperCase()}${jour.id.slice(1)} : ${jour.label}${isToday ? ", aujourd’hui" : ''}`}
               className="relative flex-1 min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-full group focus-visible:outline-offset-[-2px]"
             >
-              {isActive && <PastilleVerre layoutId="sport-jour-pastille" />}
               {/* Teinte de la séance au survol (jours non choisis) */}
               {!isActive && (
                 <span

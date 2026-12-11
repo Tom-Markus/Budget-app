@@ -184,8 +184,10 @@ budget-app/
 │   ├── components/             Composants du design system + composants techniques
 │   │   ├── Navbar.jsx              Catégories (haut PC / bas mobile) + engrenage Réglages
 │   │   ├── SousOnglets.jsx         Sous-onglets « verre liquide » (si plus d'une page)
+│   │   ├── IndicateurGlissant.jsx  Pastille / trait qui glisse, mesuré dans sa propre barre
 │   │   ├── verre/                  Verre liquide réutilisable (guide : docs/verre-liquide.md)
 │   │   │   ├── SelecteurVerre.jsx      Sélecteur à options en verre (ex. Semaine type · Vacances)
+│   │   │   ├── BoutonVerre.jsx         Bouton secondaire en verre
 │   │   │   └── PastilleVerre.jsx       Pastille animée de l'option active
 │   │   ├── EcranConnexion.jsx      Écran de connexion Google
 │   │   ├── GrandeEnveloppe.jsx     Enveloppe « Patrimoine » + ligne « à répartir »

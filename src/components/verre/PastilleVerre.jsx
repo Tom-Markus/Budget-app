@@ -2,29 +2,30 @@
  * src/components/verre/PastilleVerre.jsx
  * ----------------------------------------------------------------------------
  * Pastille de verre « dense » qui marque l'option active dans une capsule
- * .verre-liquide (sous-onglets, SelecteurVerre…) et glisse d'une option à
- * l'autre en ressort (Framer Motion, layoutId).
+ * .verre-liquide (sous-onglets, SelecteurVerre, jours de Sport, onglets de
+ * News) et glisse d'une option à l'autre en ressort.
  *
- * À rendre UNIQUEMENT dans l'option active, à l'intérieur d'un parent
- * `relative` : elle le recouvre (absolute inset-0). Le texte de l'option doit
- * être dans un élément `relative` placé APRÈS, pour passer devant.
+ * Une seule pastille par barre, rendue DANS la barre (son parent direct),
+ * en premier enfant ; l'option active porte data-pastille="actif" et chaque
+ * option est un enfant direct de la barre :
  *
- * layoutId : UNIQUE par barre (sinon la pastille saute d'une barre à
- * l'autre). SelecteurVerre le génère avec useId ; voir docs/verre-liquide.md.
+ *   <div className="verre-liquide relative …">
+ *     <PastilleVerre actif={valeur} />
+ *     {options.map((o) => (
+ *       <button data-pastille={o.id === valeur ? 'actif' : 'option'} className="relative …">
+ *         …
+ *       </button>
+ *     ))}
+ *   </div>
+ *
+ * Le texte des options doit être `relative` (il passe devant la pastille).
+ * La pastille se mesure DANS sa barre (IndicateurGlissant) : le défilement de
+ * la page ou un contenu qui bouge autour ne peuvent plus la faire partir
+ * ailleurs. Voir docs/verre-liquide.md, règle 5.
  * ----------------------------------------------------------------------------
  */
-import { motion } from 'framer-motion'
+import IndicateurGlissant from '../IndicateurGlissant'
 
-// Ressort léger : la pastille « coule » d'une option à l'autre comme une goutte.
-const TRANSITION_PASTILLE = { type: 'spring', bounce: 0.22, duration: 0.5 }
-
-export default function PastilleVerre({ layoutId }) {
-  return (
-    <motion.span
-      layoutId={layoutId}
-      transition={TRANSITION_PASTILLE}
-      className="verre-liquide-pastille absolute inset-0 rounded-full"
-      aria-hidden="true"
-    />
-  )
+export default function PastilleVerre({ actif }) {
+  return <IndicateurGlissant actif={actif} className="verre-liquide-pastille rounded-full" />
 }

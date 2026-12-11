@@ -348,7 +348,7 @@ export default function News() {
       {/* ── Onglets mobile : capsule de verre liquide posée sur le fond doré
              (motif de SousOnglets.jsx : tablist, flèches du clavier).
              Pas collée en haut : 3 à 5 articles par catégorie, rien ne
-             défilerait dessous. layoutId propre à cette barre
+             défilerait dessous. Pastille mesurée dans cette barre
              (docs/verre-liquide.md). Sombre : texte 11 px un peu plus clair
              que l'encre secondaire, sinon trop pâle sur le verre. ── */}
       <div className="md:hidden">
@@ -358,6 +358,7 @@ export default function News() {
           onKeyDown={naviguerOnglets}
           className="verre-liquide flex gap-0.5 p-[3px] rounded-full"
         >
+          <PastilleVerre actif={activeTab} />
           {ONGLETS_MOBILE.map(({ id, label, Icon }, i) => {
             const actif = activeTab === i
             return (
@@ -367,6 +368,7 @@ export default function News() {
                 role="tab"
                 id={`news-onglet-${id}`}
                 aria-selected={actif}
+                data-pastille={actif ? 'actif' : 'option'}
                 aria-controls="news-panneau"
                 tabIndex={actif ? 0 : -1}
                 onClick={() => setActiveTab(i)}
@@ -375,7 +377,6 @@ export default function News() {
                   focus-visible:outline-offset-[-2px]
                   ${actif ? 'text-encre' : 'text-encre-secondaire [[data-theme=dark]_&]:text-encre/85 hover:text-encre'}`}
               >
-                {actif && <PastilleVerre layoutId="news-onglet-pastille" />}
                 <Icon
                   size={15}
                   strokeWidth={actif ? 2 : 1.5}
