@@ -56,10 +56,10 @@ export const GROUPES = [
     label: 'Routine',
     icon: CalendarCheck,
     base: '/routine',
-    description: 'Ton programme du jour et tes habitudes.',
+    description: 'Tes habitudes et ton programme du jour.',
     pages: [
-      { id: 'programme-du-jour', label: 'Programme du jour', path: '/routine/programme-du-jour' },
       { id: 'habitudes', label: 'Habitudes', path: '/routine/habitudes' },
+      { id: 'programme-du-jour', label: 'Programme du jour', path: '/routine/programme-du-jour' },
     ],
   },
   {

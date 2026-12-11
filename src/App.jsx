@@ -14,8 +14,8 @@
  *                     ├─ /money/enveloppes             → Enveloppes
  *                     ├─ /money/graphes-dettes         → GraphesEtDettes
  *                     ├─ /money/investment             → Investments
- *                     ├─ /routine/programme-du-jour    → ProgrammeDuJour (bientôt)
- *                     ├─ /routine/habitudes            → Habitudes (bientôt)
+ *                     ├─ /routine/habitudes            → Habitudes
+ *                     ├─ /routine/programme-du-jour    → ProgrammeDuJour
  *                     ├─ /health/sport                 → Sport
  *                     ├─ /news                         → News
  *                     ├─ /reglages                     → Reglages

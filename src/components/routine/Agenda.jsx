@@ -26,7 +26,7 @@
  *   blocs 1–4 < bloc survolé 5 < ligne « maintenant » 6.
  * ----------------------------------------------------------------------------
  */
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   MINUTES_JOUR, blocEnCours, couleurBloc, dateDepuisISO, disposerPlages, heureDepuisMinutes,
   minutesDepuisHeure,
@@ -61,6 +61,29 @@ export default function Agenda({
   const aujourdhuiVisible = colonnes.some((c) => c.date === aujourdhui && c.type !== 'vacances')
   const maintenantVisible = aujourdhuiVisible
     && maintenant >= heures.debut * 60 && maintenant < heures.fin * 60
+
+  // À l'ouverture du Programme du jour, la vue se place directement sur la
+  // ligne rouge (heure actuelle), à ~40 % de la hauteur de l'écran : on voit
+  // un peu ce qui vient de se passer et surtout ce qui arrive.
+  // Une seule fois par ouverture : pas quand on change de jour ou de vue.
+  // requestAnimationFrame : Layout remonte la page en haut à chaque
+  // changement d'URL (effet du parent, exécuté APRÈS celui-ci) ; on défile
+  // à l'image suivante, une fois ce retour en haut fait.
+  // `centre` est mis à true dans le rAF et non avant : en mode strict (dev),
+  // React monte, démonte puis remonte l'effet ; le premier rAF est annulé.
+  const ligneRef = useRef(null)
+  const centre = useRef(false)
+  useEffect(() => {
+    if (centre.current) return undefined
+    const id = requestAnimationFrame(() => {
+      centre.current = true
+      const ligne = ligneRef.current
+      if (!ligne) return // pas de ligne rouge (Vacances, jour non affiché)
+      const y = ligne.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.4
+      window.scrollTo({ top: Math.max(0, y), behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [])
 
   function surCreneau(e, type) {
     if (e.target !== e.currentTarget) return // clic sur un bloc
@@ -135,7 +158,7 @@ export default function Agenda({
 
         {/* ── Corps : gouttière des heures + colonnes ── */}
         <div className="grid pt-2" style={gabarit}>
-          <Gouttiere heures={heures} maintenant={maintenantVisible ? maintenant : null} />
+          <Gouttiere heures={heures} maintenant={maintenantVisible ? maintenant : null} ligneRef={ligneRef} />
           {colonnes.map((c) => (
             <Colonne
               key={c.date}
@@ -181,7 +204,7 @@ function EnteteJour({ colonne, aujourdhui }) {
 }
 
 /** Heures dans la marge de gauche + étiquette rouge de l'heure actuelle. */
-function Gouttiere({ heures, maintenant }) {
+function Gouttiere({ heures, maintenant, ligneRef }) {
   const nbHeures = heures.fin - heures.debut
   const libelles = Array.from({ length: nbHeures - 1 }, (_, i) => heures.debut + 1 + i)
     // l'étiquette rouge remplace l'heure pleine trop proche
@@ -200,6 +223,7 @@ function Gouttiere({ heures, maintenant }) {
       ))}
       {maintenant !== null && (
         <span
+          ref={ligneRef}
           className="absolute right-1 -translate-y-1/2 px-1 py-px rounded text-[10px] md:text-[11px] font-semibold tabular-nums leading-tight text-white"
           style={{ top: `calc(var(--h) * ${(maintenant / 60) - heures.debut})`, background: 'var(--rouge)' }}
         >

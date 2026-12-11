@@ -24,7 +24,7 @@
  * Stack : Tailwind + Framer Motion + Lucide
  * ----------------------------------------------------------------------------
  */
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import IndicateurGlissant from './IndicateurGlissant';
 import {
   GROUPES_PRINCIPAUX,
@@ -164,15 +164,37 @@ function ConnexionDot({ isOnline }) {
 
 /**
  * Engrenage → Réglages (barre du haut, PC et mobile). Zone tactile 44 × 44.
+ *
+ * Bascule : recliquer sur l'engrenage DANS les Réglages les ferme et ramène à
+ * la page d'où on les avait ouverts. À l'ouverture, on note cette page dans
+ * l'état de l'historique (state.depuis) ; à la fermeture on fait un « retour »
+ * (navigate(-1)) pour que le bouton retour du téléphone reste logique.
+ * Réglages ouverts sans page d'origine (lien direct, nouvel onglet) : retour
+ * à l'accueil (« / » = Money, dernier sous-onglet).
  */
 function BoutonReglages({ actif }) {
   const Icon = GROUPE_REGLAGES.icon;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const depuis = actif ? location.state?.depuis : null;
+
+  const libelle = actif ? `Fermer les ${GROUPE_REGLAGES.label.toLowerCase()}` : GROUPE_REGLAGES.label;
+  const cible = actif ? (depuis ?? '/') : GROUPE_REGLAGES.pages[0].path;
+
+  function handleClick(e) {
+    if (!actif || !depuis) return; // lien normal
+    e.preventDefault();
+    navigate(-1);
+  }
+
   return (
     <Link
-      to={GROUPE_REGLAGES.pages[0].path}
-      aria-label={GROUPE_REGLAGES.label}
+      to={cible}
+      state={actif ? undefined : { depuis: location.pathname + location.search }}
+      onClick={handleClick}
+      aria-label={libelle}
       aria-current={actif ? 'page' : undefined}
-      title={GROUPE_REGLAGES.label}
+      title={libelle}
       className={`
         group grid place-items-center w-11 h-11 shrink-0 rounded-full
         transition-colors duration-300 ease-noble focus-visible:rounded-full

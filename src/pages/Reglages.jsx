@@ -215,15 +215,21 @@ export default function Reglages() {
               Choisis l'ambiance qui te convient. Le réglage est mémorisé d'une session à l'autre.
             </p>
             {/* Sélecteur en verre liquide : les deux choix sont visibles,
-                la pastille glisse vers celui qui est actif. */}
-            <SelecteurVerre
-              label="Thème de l'application"
-              options={OPTIONS_THEME}
-              valeur={theme}
-              onChange={(choix) => { if (choix !== theme) toggleTheme() }}
-              iconesToujours
-              className="mt-5"
-            />
+                la pastille glisse vers celui qui est actif.
+                Bascule : un clic N'IMPORTE OÙ sur la capsule (bouton actif,
+                bouton inactif, bord ou espace entre les deux) change de
+                thème. Le clic est géré par l'enveloppe : celui des boutons
+                (souris, Entrée, Espace) remonte jusqu'à elle, d'où le
+                onChange vide pour ne pas basculer deux fois. */}
+            <div className="inline-flex mt-5 cursor-pointer" onClick={toggleTheme}>
+              <SelecteurVerre
+                label="Thème de l'application"
+                options={OPTIONS_THEME}
+                valeur={theme}
+                onChange={() => {}}
+                iconesToujours
+              />
+            </div>
           </section>
 
           {/* === Stats du cabinet === */}
