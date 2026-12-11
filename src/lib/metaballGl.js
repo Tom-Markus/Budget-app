@@ -72,7 +72,9 @@ uniform float u_temps;      // ms (ondulation de surface)
 const float SEUIL = ${SEUIL.toFixed(3)};
 const float PENTE = 15.0;      // bombé du dôme
 const float HALO = 0.10;       // voile doré autour des bulles
-const float SATURATION = 1.38;
+// Couleurs réglées par mesure sur l'or du site (--or #B8954A : teinte 41°)
+const float SAT_CLAIR = 1.9;   // clair : or franc plutôt que beige pâle
+const float SAT_SOMBRE = 1.6;
 const float ONDULATION = 0.07;
 
 ${fonctionTon('tonCorps', 'base')}
@@ -141,15 +143,17 @@ void main() {
 
   // 1. Corps ombré (corps → reflet selon la lumière), liseré, saturation
   vec3 col = mix(cCorps * 0.74, cReflet * 1.07, smoothstep(0.45, 1.0, diffuse));
-  vec3 lisere = mix(cCorps * 0.66, cReflet * vec3(1.25, 1.08, 0.8), u_sombre);
+  vec3 lisere = mix(cCorps * 0.66, cReflet * vec3(1.22, 1.08, 0.8), u_sombre);
   col = mix(col, lisere, fresnel * 0.5);
-  // Sombre : or plus chaud (un jaune pâle « screen » sur la nuit tire au vert)
-  col = mix(col, col * vec3(1.08, 0.93, 0.74), u_sombre);
+  // Sombre : en « screen » sur la nuit, le bleu du fond ternit l'or. On retire
+  // du bleu pour viser un or ancien (≈ 36°) : plus jaune, il vire à l'olive ;
+  // plus rouge, au cuivre.
+  col = mix(col, col * vec3(1.07, 0.96, 0.64), u_sombre);
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = max(mix(vec3(lum), col, SATURATION), 0.0);
+  col = max(mix(vec3(lum), col, mix(SAT_CLAIR, SAT_SOMBRE, u_sombre)), 0.0);
 
-  // 2. Reflets ajoutés APRÈS la saturation : crème en clair, ambre en sombre
-  vec3 teinteReflet = mix(vec3(1.0, 0.965, 0.87), vec3(1.0, 0.72, 0.4), u_sombre);
+  // 2. Reflets ajoutés APRÈS la saturation : crème en clair, or chaud en sombre
+  vec3 teinteReflet = mix(vec3(1.0, 0.965, 0.87), vec3(1.0, 0.82, 0.46), u_sombre);
   col += teinteReflet * (lustre * 0.28 + eclat * 0.8) * mix(1.0, 1.4, u_sombre);
 
   // 3. Dépassements : en clair on écrête (le reflet « perce » l'encre jusqu'au
@@ -255,7 +259,7 @@ export function creerRenduGl(canvas) {
         const s = bulles[i];
         const o = i * 4;
         donneesB[o] = s.x;
-        donneesB[o + 1] = s.y + s.oy;
+        donneesB[o + 1] = s.y;
         donneesB[o + 2] = (s.size * RAYON_VISIBLE * s.souffle) / CONTOUR;
         donneesB[o + 3] = s.tone;
         donneesD[o] = s.dirX;

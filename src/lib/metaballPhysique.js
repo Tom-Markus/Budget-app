@@ -12,8 +12,7 @@
  *   - attraction entre voisines (les 3 plus proches) → elles se cherchent,
  *     fusionnent puis se séparent ;
  *   - attraction du pointeur (souris ou doigt), qui s'éteint en douceur ;
- *   - ressort de parallaxe : le défilement de la page « secoue » les bulles,
- *     les petites (au premier plan) plus que les grandes ;
+ *   - aucune réaction au défilement de la page (essayé, retiré : déroutant) ;
  *   - étirement dans le sens du mouvement (goutte qui file), lissé ;
  *   - respiration lente (taille ±5 %).
  * ----------------------------------------------------------------------------
@@ -55,18 +54,9 @@ const VOISINES_FORCE   = 0.012;
 const REBOND_BORDS     = 0.07;
 const SOUFFLE_AMP      = 0.05;   // respiration : taille ±5 %
 
-// Ressort de parallaxe (défilement) : période ≈ 0,75 s, léger rebond
-const RESSORT_K        = 0.02;
-const RESSORT_C        = 0.12;
-const SECOUSSE         = 0.035;  // impulsion par pixel défilé
-const SECOUSSE_PAS_MAX = 120;    // un défilement est compté au plus 120 px
-const DECALAGE_MAX     = 70;     // décalage de parallaxe plafonné (px)
-
 // Étirement : 1 + min(vitesse × ETIREMENT, ETIREMENT_MAX) le long du mouvement
 const ETIREMENT        = 0.09;
 const ETIREMENT_MAX    = 0.28;
-
-const TAILLE_REF       = 340;    // taille « moyenne » pour la profondeur
 
 /** Crée l'état des bulles pour un écran donné. */
 export function creerBulles(defs, largeur, hauteur) {
@@ -76,8 +66,6 @@ export function creerBulles(defs, largeur, hauteur) {
     y: b.y0 * hauteur,
     vx: b.vx0,
     vy: b.vy0,
-    oy: 0,          // décalage de parallaxe (px)
-    voy: 0,         // vitesse du décalage
     etire: 0,       // étirement lissé (0 = rond)
     dirX: 1,        // direction lissée du mouvement (unitaire)
     dirY: 0,
@@ -155,19 +143,9 @@ export function avancerBulles(bulles, { dt, t, largeur, hauteur, pointeur = null
     if (s.y < mg && s.vy < 0) s.vy += REBOND_BORDS * (1 - s.y / mg) * dtN;
     if (s.y > hauteur - mg && s.vy > 0) s.vy -= REBOND_BORDS * (1 - (hauteur - s.y) / mg) * dtN;
 
-    // --- Ressort de parallaxe (sous-pas pour rester stable si dt est grand) ---
-    const pas = Math.max(1, Math.ceil(dtN));
-    const h = dtN / pas;
-    for (let p = 0; p < pas; p++) {
-      s.voy += (-RESSORT_K * s.oy - RESSORT_C * s.voy) * h;
-      s.oy += s.voy * h;
-    }
-    if (s.oy > DECALAGE_MAX) { s.oy = DECALAGE_MAX; s.voy = Math.min(s.voy, 0); }
-    if (s.oy < -DECALAGE_MAX) { s.oy = -DECALAGE_MAX; s.voy = Math.max(s.voy, 0); }
-
-    // --- Étirement dans le sens du mouvement apparent ---
+    // --- Étirement dans le sens du mouvement ---
     const ax = s.vx;
-    const ay = s.vy + s.voy;
+    const ay = s.vy;
     const va = Math.hypot(ax, ay);
     const lissage = 1 - Math.pow(0.9, dtN);
     const cible = Math.min(va * ETIREMENT, ETIREMENT_MAX);
@@ -180,19 +158,6 @@ export function avancerBulles(bulles, { dt, t, largeur, hauteur, pointeur = null
     }
 
     s.souffle = 1 + Math.sin(t * s.brF + s.brP) * SOUFFLE_AMP;
-  }
-}
-
-/**
- * Défilement de la page : `delta` px (positif = vers le bas). Les bulles
- * suivent un peu le contenu puis reviennent (ressort) ; les petites, plus
- * « proches », bougent davantage.
- */
-export function secouerBulles(bulles, delta) {
-  const d = Math.max(-SECOUSSE_PAS_MAX, Math.min(SECOUSSE_PAS_MAX, delta));
-  for (const s of bulles) {
-    const profondeur = TAILLE_REF / s.size;
-    s.voy -= d * SECOUSSE * profondeur;
   }
 }
 

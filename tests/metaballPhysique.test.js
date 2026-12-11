@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BULLES, TONS, creerBulles, avancerBulles, secouerBulles, positionReflet,
+  BULLES, TONS, creerBulles, avancerBulles, positionReflet,
 } from '../src/lib/metaballPhysique.js';
 import { MAX_BULLES } from '../src/lib/metaballGl.js';
 
@@ -31,7 +31,6 @@ test('creerBulles place les bulles à leur position relative, au repos', () => {
   assert.equal(bulles[0].x, BULLES[0].x0 * L);
   assert.equal(bulles[0].y, BULLES[0].y0 * H);
   for (const s of bulles) {
-    assert.equal(s.oy, 0);
     assert.equal(s.etire, 0);
     assert.equal(Math.hypot(s.dirX, s.dirY), 1);
   }
@@ -41,7 +40,7 @@ test('2 minutes de simulation : valeurs finies, bulles restées près de l’éc
   const bulles = creerBulles(BULLES, L, H);
   simuler(bulles, 120_000);
   for (const s of bulles) {
-    for (const cle of ['x', 'y', 'vx', 'vy', 'oy', 'voy', 'etire', 'dirX', 'dirY', 'souffle']) {
+    for (const cle of ['x', 'y', 'vx', 'vy', 'etire', 'dirX', 'dirY', 'souffle']) {
       assert.ok(Number.isFinite(s[cle]), `${cle} non fini`);
     }
     assert.ok(s.x > -s.size && s.x < L + s.size, `x hors champ : ${s.x}`);
@@ -50,36 +49,6 @@ test('2 minutes de simulation : valeurs finies, bulles restées près de l’éc
     assert.ok(s.etire >= 0 && s.etire <= 0.28 + 1e-9, `étirement ${s.etire}`);
     assert.ok(s.souffle >= 0.95 - 1e-9 && s.souffle <= 1.05 + 1e-9);
   }
-});
-
-test('un grand dt (onglet revenu au premier plan) reste stable', () => {
-  const bulles = creerBulles(BULLES, L, H);
-  secouerBulles(bulles, 120);
-  simuler(bulles, 5000, { pas: 50 });
-  for (const s of bulles) {
-    assert.ok(Number.isFinite(s.oy) && Math.abs(s.oy) <= 70, `oy ${s.oy}`);
-  }
-});
-
-test('le défilement décale les bulles puis elles reviennent (ressort)', () => {
-  const bulles = creerBulles(BULLES, L, H);
-  secouerBulles(bulles, 100); // défilement vers le bas → bulles poussées vers le haut
-  assert.ok(bulles.every((s) => s.voy < 0));
-  simuler(bulles, 200);
-  assert.ok(bulles.every((s) => s.oy < 0), 'décalage vers le haut');
-  simuler(bulles, 6000, { t0: 200 });
-  for (const s of bulles) assert.ok(Math.abs(s.oy) < 0.5, `pas revenu : ${s.oy}`);
-});
-
-test('défilement : impulsion plafonnée, petites bulles plus secouées', () => {
-  const a = creerBulles(BULLES, L, H);
-  const b = creerBulles(BULLES, L, H);
-  secouerBulles(a, 5000);
-  secouerBulles(b, 120);
-  a.forEach((s, i) => assert.equal(s.voy, b[i].voy));
-  const petite = a.reduce((m, s) => (s.size < m.size ? s : m));
-  const grande = a.reduce((m, s) => (s.size > m.size ? s : m));
-  assert.ok(Math.abs(petite.voy) > Math.abs(grande.voy));
 });
 
 test('le pointeur attire la bulle voisine ; force 0 = aucun effet', () => {
@@ -93,11 +62,17 @@ test('le pointeur attire la bulle voisine ; force 0 = aucun effet', () => {
   assert.ok(Math.abs(sans[0].x - L / 2) < 1, `bougée sans pointeur : ${sans[0].x}`);
 });
 
+test('un grand dt (onglet revenu au premier plan) reste stable', () => {
+  const bulles = creerBulles(BULLES, L, H);
+  simuler(bulles, 5000, { pas: 50 });
+  for (const s of bulles) assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y));
+});
+
 test('une bulle rapide s’étire dans le sens de son mouvement', () => {
   const defs = [{ ...BULLES[0], x0: 0.5, y0: 0.5, vx0: 0, vy0: 0, freqX: 0, freqY: 0, phX: 0, phY: Math.PI / 2 }];
   const bulles = creerBulles(defs, L, H);
   bulles[0].vx = 0;
-  bulles[0].voy = 4; // secousse vers le bas
+  bulles[0].vy = 1.2; // vers le bas
   avancerBulles(bulles, { dt: 16, t: 16, largeur: L, hauteur: H });
   avancerBulles(bulles, { dt: 16, t: 32, largeur: L, hauteur: H });
   assert.ok(bulles[0].etire > 0.01);

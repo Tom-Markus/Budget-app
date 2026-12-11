@@ -13,8 +13,8 @@
  *
  * Physique (src/lib/metaballPhysique.js) : dérive lente, bulles qui se
  * cherchent et fusionnent, attraction du pointeur (souris sur ordinateur,
- * doigt sur téléphone, qui s'éteint en douceur), parallaxe « gelée » au
- * défilement, étirement dans le sens du mouvement, respiration.
+ * doigt sur téléphone, qui s'éteint en douceur), étirement dans le sens du
+ * mouvement, respiration. Aucune réaction au défilement (essayé : déroutant).
  *
  * Esthétique :
  *   - 4 tons d'or assignés par taille (grandes = profondes, petites = claires) ;
@@ -30,7 +30,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import {
-  BULLES, TONS, creerBulles, avancerBulles, secouerBulles, positionReflet,
+  BULLES, TONS, creerBulles, avancerBulles, positionReflet,
 } from '../lib/metaballPhysique.js';
 import { creerRenduGl } from '../lib/metaballGl.js';
 
@@ -95,7 +95,7 @@ function creerRenduSvg(conteneur, lireLumiere) {
           el.style.height = `${s.size}px`;
         }
         el.style.transform =
-          `translate(${s.x - s.size * 0.5}px, ${s.y + s.oy - s.size * 0.5}px) scale(${s.souffle})`;
+          `translate(${s.x - s.size * 0.5}px, ${s.y - s.size * 0.5}px) scale(${s.souffle})`;
       });
       const lumiere = lireLumiere();
       if (lumiere && !isTouchDevice) {
@@ -207,15 +207,6 @@ export default function MetaballFond() {
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('blur', onBlur);
 
-    // --- Défilement : cumulé puis appliqué une fois par image ---
-    let dernierScroll = window.scrollY;
-    let scrollCumule = 0;
-    const onScroll = () => {
-      scrollCumule += window.scrollY - dernierScroll;
-      dernierScroll = window.scrollY;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-
     // --- Boucle ---
     const pointeurPhysique = { x: 0, y: 0, force: 0 };
     let t = 0;
@@ -257,11 +248,6 @@ export default function MetaballFond() {
       pointeurPhysique.y = pointeur.y;
       pointeurPhysique.force = pointeur.force;
 
-      if (scrollCumule !== 0) {
-        secouerBulles(bulles, scrollCumule);
-        scrollCumule = 0;
-      }
-
       avancerBulles(bulles, { dt, t, largeur, hauteur, pointeur: pointeurPhysique });
 
       const reflet = positionReflet(t, largeur, hauteur);
@@ -283,7 +269,6 @@ export default function MetaballFond() {
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('blur', onBlur);
-      window.removeEventListener('scroll', onScroll);
       canvas?.removeEventListener('webglcontextlost', onContexte);
       rendu.detruire();
       canvas?.remove();
