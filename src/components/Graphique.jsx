@@ -31,9 +31,12 @@ import SelecteurVerre from './verre/SelecteurVerre';
 import CourbeEvolution from './CourbeEvolution';
 import { formatEuros, formatEurosSigne } from '../lib/formatters';
 
+// Un point par jour (solde en fin de journée) sur TOUTES les périodes : sur un
+// vrai axe du temps, plusieurs mouvements à quelques minutes d'intervalle
+// s'empileraient en une chute verticale.
 const PERIODES = [
-  { id: '7J', label: '7 jours', jours: 7, agreger: false },
-  { id: '30J', label: '30 jours', jours: 30, agreger: false },
+  { id: '7J', label: '7 jours', jours: 7, agreger: true },
+  { id: '30J', label: '30 jours', jours: 30, agreger: true },
   { id: '3M', label: '3 mois', jours: 90, agreger: true },
   { id: 'TOUT', label: 'Tout', jours: null, agreger: true },
 ];
