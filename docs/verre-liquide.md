@@ -28,7 +28,6 @@ jetons `--verre-*` ou au fond `MetaballFond`.
 | `<SelecteurVerre>` | `src/components/verre/SelecteurVerre.jsx` | Sélecteur prêt à l'emploi (boutons à bascule) |
 | `<BoutonVerre>` + `.verre-bouton` | `src/components/verre/BoutonVerre.jsx`, `globals.css` | Bouton secondaire en verre (44 px, focus, enfoncement au toucher) |
 | `.verre-dense` + jetons `--verre-fond-dense`, `--verre-flou-dense` | `globals.css`, `tokens.css` | Verre plus couvrant pour ce qui flotte au-dessus du **contenu** (notifications) |
-| `<FiltreCourbeVerre>` + `.courbe-verre` + jetons `--courbe-verre-*` | `src/components/verre/`, `globals.css`, `tokens.css` | Filtre SVG qui fait du trait d'une courbe un tube de verre (Patrimoine, Graphes & Dettes). Essai : à n'étendre qu'à bon escient |
 | `SousOnglets.jsx` | `src/components/` | Le même verre pour une **navigation** (liens, `role="tab"`) |
 | `MetaballFond.jsx` | `src/components/` | Le fond doré animé que le verre floute (voir règle 2) |
 

@@ -130,16 +130,6 @@
   --chart-grid:    rgba(14, 31, 58, 0.08);
   --chart-axis:    rgba(14, 31, 58, 0.20);
 
-  /* Courbe en verre (Graphes & Dettes > Patrimoine) : un tube translucide.
-     corps = teinte du verre (on voit la grille au travers), arête = bord fin,
-     fond = reflet doré le long du bord bas intérieur, ombre = ombre portée
-     sous le tube, reflet = lumière sur le dessus. */
-  --courbe-verre-corps:  rgba(255, 255, 255, 0.55);
-  --courbe-verre-arete:  rgba(31, 24, 16, 0.50);
-  --courbe-verre-fond:   rgba(184, 149, 74, 0.65);
-  --courbe-verre-ombre:  rgba(14, 31, 58, 0.24);
-  --courbe-verre-reflet: rgba(255, 255, 255, 1);
-
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
@@ -222,12 +212,6 @@
 
   --chart-grid:    rgba(241, 236, 224, 0.07);
   --chart-axis:    rgba(241, 236, 224, 0.15);
-
-  --courbe-verre-corps:  rgba(237, 232, 220, 0.16);
-  --courbe-verre-arete:  rgba(237, 232, 220, 0.55);
-  --courbe-verre-fond:   rgba(212, 177, 106, 0.55);
-  --courbe-verre-ombre:  rgba(0, 0, 0, 0.55);
-  --courbe-verre-reflet: rgba(255, 255, 255, 0.85);
 
   --overlay-bg:    rgba(0, 0, 0, 0.65);
 

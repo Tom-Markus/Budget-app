@@ -28,7 +28,6 @@ import Graphique from '../components/Graphique'
 import BoutonNouvelleEnveloppe from '../components/BoutonNouvelleEnveloppe'
 import PopupConfirmation from '../components/PopupConfirmation'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
-import FiltreCourbeVerre from '../components/verre/FiltreCourbeVerre'
 import { LoaderNoble, SyncingDot } from '../components/Toast'
 import { dernierMouvement, reconstruireHistorique, preparerCourbe } from '../lib/calculs'
 import { formatEuros, formatDateHistorique } from '../lib/formatters'
@@ -417,7 +416,7 @@ export default function GraphesEtDettes() {
           />
         </div>
 
-        <div className="mt-6 h-64 courbe-verre">
+        <div className="mt-6 h-64">
           {!aHistorique && (
             <p className="t-meta italic text-center pb-2">Pas encore d'historique</p>
           )}
@@ -428,7 +427,6 @@ export default function GraphesEtDettes() {
                   <stop offset="5%" stopColor="var(--encre)" stopOpacity={0.12} />
                   <stop offset="95%" stopColor="var(--encre)" stopOpacity={0} />
                 </linearGradient>
-                <FiltreCourbeVerre id="patrimoine-verre" />
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
               <XAxis
@@ -451,12 +449,10 @@ export default function GraphesEtDettes() {
                 type="monotone"
                 dataKey="valeur"
                 stroke="var(--encre)"
-                strokeWidth={8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                strokeWidth={2}
                 fill="url(#patrimoine-fill)"
                 dot={false}
-                activeDot={{ r: 6, fill: 'var(--or)', stroke: 'var(--velin-clair)', strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: 'var(--or)', strokeWidth: 0 }}
                 isAnimationActive={aHistorique}
                 animationDuration={700}
               />
