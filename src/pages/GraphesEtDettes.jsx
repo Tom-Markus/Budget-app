@@ -8,6 +8,7 @@
  * ----------------------------------------------------------------------------
  */
 import { useState, useCallback } from 'react'
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import { Trash2, GripHorizontal } from 'lucide-react'
 import {
   DndContext, closestCenter,
@@ -24,30 +25,22 @@ import EnveloppeCreance from '../components/EnveloppeCreance'
 import EnveloppeEpargne from '../components/EnveloppeEpargne'
 import GrandLivre from '../components/GrandLivre'
 import Graphique from '../components/Graphique'
-import CourbeEvolution from '../components/CourbeEvolution'
 import BoutonNouvelleEnveloppe from '../components/BoutonNouvelleEnveloppe'
 import PopupConfirmation from '../components/PopupConfirmation'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
 import { LoaderNoble, SyncingDot } from '../components/Toast'
 import { dernierMouvement, reconstruireHistorique, preparerCourbe } from '../lib/calculs'
-import { formatEuros, formatDateHistorique } from '../lib/formatters'
+import { formatEuros, formatNombre, formatDateHistorique } from '../lib/formatters'
 
-// Un point par jour (solde en fin de journée) sur TOUTES les périodes : sur un
-// vrai axe du temps, plusieurs mouvements à quelques minutes d'intervalle
-// s'empileraient en une chute verticale.
 const PERIODES = [
-  { id: '7J', label: '7 jours', jours: 7, agreger: true },
-  { id: '30J', label: '30 jours', jours: 30, agreger: true },
+  { id: '7J', label: '7 jours', jours: 7, agreger: false },
+  { id: '30J', label: '30 jours', jours: 30, agreger: false },
   { id: '3M', label: '3 mois', jours: 90, agreger: true },
   { id: 'TOUT', label: 'Tout', jours: null, agreger: true },
 ]
 
 // Options du sélecteur en verre : libellé court affiché, nom complet lu
 const OPTIONS_PERIODE = PERIODES.map((p) => ({ id: p.id, label: p.id, labelLong: p.label }))
-
-// Axe de la courbe Patrimoine : « 20 nov. » (4 dates doivent tenir sur téléphone).
-const formatDateAxePatrimoine = (d) =>
-  new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'short' }).format(d)
 
 function CourbeTooltip({ active, payload }) {
   if (!active || !payload?.[0]) return null
@@ -157,6 +150,9 @@ export default function GraphesEtDettes() {
     envelopes, mouvements,
     soldeDe, aRepartir, actions, estSyncing,
   } = useApp()
+
+  const chartGrid = 'var(--chart-grid)'
+  const chartAxis = 'var(--chart-axis)'
 
   const [periodeCourbe, setPeriodeCourbe] = useState('30J')
   const [inputCreance, setInputCreance] = useState({})
@@ -310,6 +306,7 @@ export default function GraphesEtDettes() {
   let graphEpData = []
   let graphEpMouvements = []
   let graphEpTitre = ''
+  let graphEpSigne = 'positif'
   if (graphEpargneId) {
     const env = envelopes.find(e => e.id === graphEpargneId)
     if (env) {
@@ -325,6 +322,8 @@ export default function GraphesEtDettes() {
         montant: m.type === 'savings_add' ? Number(m.amount) : -Number(m.amount),
         note: m.note,
       }))
+      const last = mvsBruts[0]
+      if (last) graphEpSigne = last.type === 'savings_add' ? 'positif' : 'negatif'
     }
   }
 
@@ -332,6 +331,7 @@ export default function GraphesEtDettes() {
   let graphData = []
   let graphMouvements = []
   let graphTitre = ''
+  let graphSigne = 'positif'
   if (graphCreanceId) {
     const env = envelopes.find(e => e.id === graphCreanceId)
     if (env) {
@@ -347,6 +347,8 @@ export default function GraphesEtDettes() {
         montant: m.type === 'creance_add' ? Number(m.amount) : -Number(m.amount),
         note: m.note,
       }))
+      const last = mvsBruts[0]
+      if (last) graphSigne = last.type === 'creance_add' ? 'positif' : 'negatif'
     }
   }
 
@@ -422,20 +424,44 @@ export default function GraphesEtDettes() {
           {!aHistorique && (
             <p className="t-meta italic text-center pb-2">Pas encore d'historique</p>
           )}
-          <div style={{ height: !aHistorique ? '85%' : '100%' }}>
-            {/* Trait vert quand il monte, rouge quand il baisse. Remplissage
-                à l'encre : le Patrimoine ne peut pas passer en négatif (la
-                dépense est bloquée avant). */}
-            <CourbeEvolution
-              donnees={courbeAffichee}
-              tooltip={<CourbeTooltip />}
-              couleurPositive="var(--encre)"
-              formatDate={formatDateAxePatrimoine}
-              largeurAxeY={50}
-              animer={aHistorique}
-              pointActif={{ fill: 'var(--or)', strokeWidth: 0 }}
-            />
-          </div>
+          <ResponsiveContainer width="100%" height={!aHistorique ? '85%' : '100%'}>
+            <AreaChart data={courbeAffichee} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+              <defs>
+                <linearGradient id="patrimoine-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--encre)" stopOpacity={0.12} />
+                  <stop offset="95%" stopColor="var(--encre)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
+              <XAxis
+                dataKey="date"
+                tickFormatter={(d) => formatDateHistorique(new Date(d))}
+                tick={{ fontSize: 11, fill: 'var(--encre-tertiaire)' }}
+                axisLine={{ stroke: chartAxis }}
+                tickLine={false}
+                minTickGap={24}
+              />
+              <YAxis
+                tickFormatter={(v) => formatNombre(v, 0)}
+                tick={{ fontSize: 11, fill: 'var(--encre-tertiaire)' }}
+                axisLine={{ stroke: chartAxis }}
+                tickLine={false}
+                width={50}
+              />
+              <Tooltip content={<CourbeTooltip />} />
+              <Area
+                type="monotone"
+                dataKey="valeur"
+                stroke="var(--encre)"
+                strokeWidth={2}
+                fill="url(#patrimoine-fill)"
+                dot={false}
+                activeDot={{ r: 5, fill: 'var(--or)', strokeWidth: 0 }}
+                isAnimationActive={aHistorique}
+                animationDuration={700}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
       </section>
 
@@ -606,7 +632,7 @@ export default function GraphesEtDettes() {
         titre={graphTitre}
         data={graphData}
         mouvements={graphMouvements}
-        soldeActuel={graphCreanceId ? soldeDe(graphCreanceId) : undefined}
+        dernierMvtSigne={graphSigne}
       />
 
       <Graphique
@@ -615,7 +641,7 @@ export default function GraphesEtDettes() {
         titre={graphEpTitre}
         data={graphEpData}
         mouvements={graphEpMouvements}
-        soldeActuel={graphEpargneId ? soldeDe(graphEpargneId) : undefined}
+        dernierMvtSigne={graphEpSigne}
       />
 
       {popupDelEpargne && (

@@ -6,12 +6,11 @@ import {
   ChevronLeft, ChevronRight, Calendar, BarChart2, Pencil,
 } from 'lucide-react'
 import {
-  ResponsiveContainer, Tooltip, PieChart, Pie, Cell,
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell,
 } from 'recharts'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import PopupConfirmation from '../components/PopupConfirmation'
-import CourbeEvolution from '../components/CourbeEvolution'
 import { SkeletonInvestments } from '../components/Skeletons'
 import { fetchMarkets, fetchStocks } from '../lib/newsApi'
 import { formatEuros } from '../lib/formatters'
@@ -927,6 +926,8 @@ function LiveTooltip({ active, payload }) {
 
 // ── Graphe portefeuille (modal) ───────────────────────────────────────────────
 function GraphePortefeuille({ isOpen, onClose, investissements, liveMarkets, liveStocks }) {
+  const chartGrid = 'var(--chart-grid)'
+  const chartAxis = 'var(--chart-axis)'
 
   const points = useMemo(
     () => buildPortfolioHistory(investissements, liveMarkets, liveStocks),
@@ -1001,16 +1002,38 @@ function GraphePortefeuille({ isOpen, onClose, investissements, liveMarkets, liv
               </div>
             ) : (
             <div className="relative w-full h-56 md:h-72">
-              {/* Vrai axe du temps : les dates d'achat et de vente sont
-                  espacées selon le temps réellement écoulé entre elles. */}
-              <CourbeEvolution
-                donnees={points}
-                tooltip={<LiveTooltip />}
-                formatDate={formatDateCompacte}
-                formatValeur={(v, decimales) =>
-                  '$' + v.toLocaleString('en-US', { maximumFractionDigits: decimales })}
-                largeurAxeY={64}
-              />
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
+                  <defs>
+                    <linearGradient id="portfolio-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--vert)" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="var(--vert)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke={chartGrid} strokeDasharray="2 4" />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={formatDateCompacte}
+                    stroke={chartAxis} fontSize={11} tickLine={false}
+                    axisLine={{ stroke: chartAxis }}
+                  />
+                  <YAxis
+                    stroke={chartAxis} fontSize={11} tickLine={false}
+                    axisLine={{ stroke: chartAxis }}
+                    tickFormatter={(v) => '$' + v.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                    width={64}
+                    domain={[0, 'auto']}
+                  />
+                  <Tooltip content={<LiveTooltip />} />
+                  <Area
+                    type="monotone" dataKey="valeur"
+                    stroke="var(--vert)" strokeWidth={2.5}
+                    fill="url(#portfolio-fill)" dot={false}
+                    activeDot={{ r: 5, fill: 'var(--vert)', stroke: 'var(--velin-clair)', strokeWidth: 2 }}
+                    animationDuration={700}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
             )}
           </motion.div>
