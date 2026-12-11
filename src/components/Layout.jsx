@@ -6,7 +6,8 @@
  *   lien d'évitement « Aller au contenu » (clavier / lecteur d'écran)
  *   Navbar            (barre du haut ; barre du bas sur mobile)
  *   SousOnglets       (seulement si la catégorie a plus d'une page)
- *   <main>            zone où React Router injecte la page (<Outlet/>)
+ *   <main>            zone où React Router injecte la page (<Outlet/>),
+ *                     protégée par <ErreurPage> (pas d'écran blanc si elle plante)
  *
  * À chaque changement de page :
  *   - mémorise le sous-onglet ouvert pour sa catégorie (lib/navigation.js) ;
@@ -25,6 +26,7 @@ import Navbar from './Navbar'
 import SousOnglets from './SousOnglets'
 import MetaballFond from './MetaballFond'
 import CurseurDore from './CurseurDore'
+import ErreurPage from './ErreurPage'
 import {
   ID_PANNEAU_SOUS_ONGLET,
   aDesSousOnglets,
@@ -136,9 +138,14 @@ export default function Layout() {
               ? { id: ID_PANNEAU_SOUS_ONGLET, role: 'tabpanel', 'aria-labelledby': `onglet-${page.id}` }
               : {})}
           >
-            <Suspense fallback={<ChargementPage />}>
-              <Outlet />
-            </Suspense>
+            {/* Filet de sécurité : une page qui plante (ou ne se télécharge
+                pas) n'emporte plus toute l'app avec elle. Remis à zéro à
+                chaque changement d'URL (key du motion.div). */}
+            <ErreurPage repli={<ChargementPage />}>
+              <Suspense fallback={<ChargementPage />}>
+                <Outlet />
+              </Suspense>
+            </ErreurPage>
           </motion.div>
         </main>
       </div>
