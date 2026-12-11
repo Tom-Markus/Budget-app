@@ -1,0 +1,71 @@
+/**
+ * src/lib/courbe.js
+ * ----------------------------------------------------------------------------
+ * Calculs purs des courbes d'évolution (solde d'une enveloppe, Patrimoine,
+ * portefeuille). Utilisés par <CourbeEvolution>, testés dans
+ * tests/courbe.test.js.
+ *
+ *   - axeVertical       : bornes et graduations « rondes » de l'axe vertical,
+ *                         avec de l'air en haut et en bas, zéro toujours inclus
+ *   - graduationsTemps  : dates régulièrement espacées pour l'axe horizontal
+ * ----------------------------------------------------------------------------
+ */
+
+const MARGE = 0.06 // part de l'amplitude laissée en plus au-dessus et en dessous
+
+/** Pas « rond » (1, 2 ou 5 × 10ⁿ) juste au-dessus de `brut`. */
+function pasRond(brut) {
+  const puissance = 10 ** Math.floor(Math.log10(brut))
+  for (const m of [1, 2, 5, 10]) {
+    if (m * puissance >= brut - 1e-12) return m * puissance
+  }
+  return 10 * puissance
+}
+
+/** Supprime les résidus de flottants (0.30000000000000004 → 0.3) et le -0. */
+function propre(x) {
+  const r = Number(x.toPrecision(12))
+  return r === 0 ? 0 : r
+}
+
+/**
+ * Bornes et graduations de l'axe vertical.
+ *  - Zéro est toujours dans l'axe : on voit si on est au-dessus ou en dessous.
+ *  - Un peu d'air au-dessus du maximum et sous le minimum (si négatif) : la
+ *    courbe ne touche jamais le bord. Un axe tout positif commence à 0 pile.
+ *  - Graduations rondes (…, 1, 2, 5, 10, 20, 50…), dont 0.
+ *
+ * @param valeurs  nombres affichés par la courbe
+ * @returns { domaine: [min, max], graduations: number[], decimales: number }
+ */
+export function axeVertical(valeurs) {
+  const finies = (valeurs || []).map(Number).filter(Number.isFinite)
+  const min = Math.min(0, ...finies)
+  const max = Math.max(0, ...finies)
+  const amplitude = max - min
+  if (amplitude === 0) {
+    // Courbe plate à zéro (pas encore d'historique) : axe 0 → 10 par défaut.
+    return { domaine: [0, 10], graduations: [0, 5, 10], decimales: 0 }
+  }
+  const basCible = min < 0 ? min - amplitude * MARGE : 0
+  const hautCible = max > 0 ? max + amplitude * MARGE : 0
+  const pas = pasRond((hautCible - basCible) / 4)
+  const bas = propre(Math.floor(basCible / pas) * pas)
+  const haut = propre(Math.ceil(hautCible / pas) * pas)
+  const graduations = []
+  for (let v = bas; v <= haut + pas / 2; v += pas) graduations.push(propre(v))
+  const decimales = Math.max(0, -Math.floor(Math.log10(pas) + 1e-9))
+  return { domaine: [bas, haut], graduations, decimales }
+}
+
+/**
+ * `nb` dates régulièrement espacées entre le début et la fin (incluses),
+ * en millisecondes. Sur un vrai axe du temps, 12 jours prennent 4 fois plus
+ * de place que 3 jours.
+ */
+export function graduationsTemps(debut, fin, nb = 4) {
+  if (!(fin > debut)) return [debut]
+  const out = []
+  for (let i = 0; i < nb; i++) out.push(Math.round(debut + ((fin - debut) * i) / (nb - 1)))
+  return out
+}

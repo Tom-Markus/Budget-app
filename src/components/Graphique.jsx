@@ -3,7 +3,9 @@
  * ----------------------------------------------------------------------------
  * Modal d'évolution d'une enveloppe. S'ouvre au clic sur le mini-logo
  * graphique. Affiche :
- *   - Courbe d'évolution (verte si dernier mvt positif, rouge si négatif)
+ *   - Solde actuel sous le titre (rouge s'il est négatif)
+ *   - Courbe d'évolution (<CourbeEvolution> : vrai axe du temps, verte
+ *     au-dessus de zéro, rouge en dessous)
  *   - Sélecteur de période : 7J / 30J / 3M / Tout (défaut 30J, non persisté)
  *   - Bouton croix pour fermer
  *   - Historique des 3 derniers mouvements (scroll dans la zone)
@@ -15,7 +17,7 @@
  *   titre         — string (nom de l'enveloppe)
  *   data          — array of { date: ISO string, valeur: number }
  *   mouvements    — array of { date, montant, note }
- *   dernierMvtSigne — 'positif' | 'negatif' (pour couleur de la courbe)
+ *   soldeActuel   — number (optionnel) : affiché sous le titre
  *
  * Lib : Recharts (déjà choisi par Tom)
  * ----------------------------------------------------------------------------
@@ -24,18 +26,10 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useMemo, useEffect } from 'react';
 import { X, Pencil, Check } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts';
 import { preparerCourbe } from '../lib/calculs';
 import SelecteurVerre from './verre/SelecteurVerre';
-import { formatEuros, formatEurosSigne, formatNombre } from '../lib/formatters';
+import CourbeEvolution from './CourbeEvolution';
+import { formatEuros, formatEurosSigne } from '../lib/formatters';
 
 const PERIODES = [
   { id: '7J', label: '7 jours', jours: 7, agreger: false },
@@ -63,14 +57,6 @@ function formatDate(dateStr) {
   }).format(d);
 }
 
-function formatDateCompacte(dateStr) {
-  const d = new Date(dateStr);
-  return new Intl.DateTimeFormat('fr-BE', {
-    day: '2-digit',
-    month: '2-digit',
-  }).format(d);
-}
-
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.[0]) return null;
   const { date, valeur } = payload[0].payload;
@@ -84,7 +70,9 @@ function CustomTooltip({ active, payload }) {
       }}
     >
       <div className="t-label-noble">{formatDate(date)}</div>
-      <div className="font-sans font-medium text-encre tabular-nums mt-0.5">
+      <div
+        className={`font-sans font-medium tabular-nums mt-0.5 ${valeur < 0 ? 'signal-negatif' : 'text-encre'}`}
+      >
         {formatEuros(valeur)}
       </div>
     </div>
@@ -97,12 +85,9 @@ export default function Graphique({
   titre = '',
   data = [],
   mouvements = [],
-  dernierMvtSigne = 'positif',
+  soldeActuel,
   onEditNote,
 }) {
-  const chartGrid = 'var(--chart-grid)';
-  const chartAxis = 'var(--chart-axis)';
-
   const [periode, setPeriode] = useState('30J');
   const [editingId, setEditingId] = useState(null);
   const [editValue, setEditValue] = useState('');
@@ -132,9 +117,6 @@ export default function Graphique({
     const p = PERIODES.find((p) => p.id === periode);
     return preparerCourbe(data, p?.jours ?? null, !!p?.agreger);
   }, [data, periode]);
-
-  const couleurCourbe =
-    dernierMvtSigne === 'positif' ? 'var(--vert)' : 'var(--rouge)';
 
   // "Pas encore d'historique" se base sur les données brutes : dataFilteree
   // contient toujours au moins les 2 points de bornage de l'axe.
@@ -193,6 +175,18 @@ export default function Graphique({
                 <h3 id="graphique-titre" className="t-h2 mt-1">
                   {titre}
                 </h3>
+                {Number.isFinite(soldeActuel) && (
+                  <p className="t-meta mt-1">
+                    Solde actuel :{' '}
+                    <span
+                      className={`font-sans font-medium tabular-nums ${
+                        soldeActuel < 0 ? 'signal-negatif' : 'text-encre'
+                      }`}
+                    >
+                      {formatEuros(soldeActuel)}
+                    </span>
+                  </p>
+                )}
               </div>
 
               <button
@@ -225,57 +219,7 @@ export default function Graphique({
                   <span className="t-label-noble">Pas encore d'historique</span>
                 </div>
               )}
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={dataAffichee}
-                  margin={{ top: 8, right: 8, left: 8, bottom: 8 }}
-                >
-                  <defs>
-                    <linearGradient id="graphique-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={couleurCourbe} stopOpacity={0.18} />
-                      <stop offset="95%" stopColor={couleurCourbe} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    stroke={chartGrid}
-                    strokeDasharray="2 4"
-                  />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={formatDateCompacte}
-                    stroke={chartAxis}
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={{ stroke: chartAxis }}
-                  />
-                  <YAxis
-                    stroke={chartAxis}
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={{ stroke: chartAxis }}
-                    tickFormatter={(v) =>
-                      formatNombre(v, 0)
-                    }
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="valeur"
-                    stroke={couleurCourbe}
-                    strokeWidth={2.5}
-                    fill="url(#graphique-fill)"
-                    dot={false}
-                    activeDot={{
-                      r: 5,
-                      fill: couleurCourbe,
-                      stroke: 'var(--velin-clair)',
-                      strokeWidth: 2,
-                    }}
-                    animationDuration={700}
-                    animationEasing="ease-in-out"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <CourbeEvolution donnees={dataAffichee} tooltip={<CustomTooltip />} />
             </div>
 
             {/* Historique des 3 derniers mouvements */}

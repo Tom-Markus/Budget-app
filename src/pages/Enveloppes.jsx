@@ -446,7 +446,6 @@ export default function Enveloppes() {
   let graphData = []
   let graphMouvements = []
   let graphTitre = ''
-  let graphSigne = 'positif'
   if (graphEnvId) {
     const env = envelopes.find(e => e.id === graphEnvId)
     if (env) {
@@ -463,8 +462,6 @@ export default function Enveloppes() {
           ? Number(m.amount) : -Number(m.amount),
         note: m.note,
       }))
-      const last = mvsBruts[0]
-      if (last) graphSigne = ['income', 'allocate', 'creance_add'].includes(last.type) ? 'positif' : 'negatif'
     }
   }
 
@@ -588,7 +585,7 @@ export default function Enveloppes() {
             titre={graphTitre}
             data={graphData}
             mouvements={graphMouvements}
-            dernierMvtSigne={graphSigne}
+            soldeActuel={graphEnvId ? soldeDe(graphEnvId) : undefined}
             onEditNote={(mouvementId, note) => actions.modifierNoteMouvement(mouvementId, note)}
           />
         </Suspense>
