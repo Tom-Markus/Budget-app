@@ -65,7 +65,7 @@ const formatDateDefaut = (d) =>
 // Au milieu d'un fondu, le trait devient presque transparent : c'est là, et
 // seulement là, que le vert cède la place au rouge. Les deux couleurs ne se
 // touchent qu'à une opacité infime, donc on ne voit pas de frontière.
-const OPACITE_MI_FONDU = 0.03;
+const OPACITE_MI_FONDU = 0.3;
 // Étapes de l'estompage : opacité en courbe douce (smoothstep) plutôt qu'en
 // ligne droite, pour un départ et une arrivée sans à-coup.
 const ETAPES_ESTOMPAGE = [0.2, 0.4, 0.6, 0.8];
