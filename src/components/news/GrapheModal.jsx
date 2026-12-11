@@ -6,6 +6,7 @@ import {
   AreaChart, Area, ComposedChart, Bar,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts'
+import SelecteurVerre from '../verre/SelecteurVerre'
 
 function CandlestickShape(props) {
   const { x, width, payload, background, yDomain } = props
@@ -88,6 +89,10 @@ const TF_DISPLAY = {
   '1A':  '1 an',
   '5A':  '5 ans',
 }
+
+// Options du sélecteur en verre : libellé court affiché, nom complet lu
+// par les lecteurs d'écran (« 3M » → « 3 mois »)
+const OPTIONS_PERIODE = TF_OPTIONS.map(opt => ({ id: opt.key, label: opt.label, labelLong: TF_DISPLAY[opt.key] }))
 
 // ─── CoinGecko line data filtering ───────────────────────────────────────────
 
@@ -488,23 +493,17 @@ export function GrapheModal({ item, onClose }) {
           </div>
         </div>
 
-        {/* Sélecteur de période */}
+        {/* Sélecteur de période (verre liquide, comme les autres graphiques).
+            Sa pastille est mesurée dans sa propre capsule (PastilleVerre) :
+            pas de layoutId, donc pas de glissement depuis ailleurs. */}
         {canHaveChart && (
-          <div className="flex items-center gap-0.5 mb-4">
-            {TF_OPTIONS.filter(opt => opt.key !== '5A' || !item.coinId).map(opt => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setTf(opt.key)}
-                className={`px-3 py-1 rounded text-[11px] font-sans font-medium transition-all duration-150 ${
-                  tf === opt.key
-                    ? 'bg-or/15 text-or'
-                    : 'text-encre-tertiaire hover:text-encre hover:bg-encre/5'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="flex mb-4">
+            <SelecteurVerre
+              label="Période affichée"
+              options={OPTIONS_PERIODE.filter(opt => opt.id !== '5A' || !item.coinId)}
+              valeur={tf}
+              onChange={setTf}
+            />
           </div>
         )}
 

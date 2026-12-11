@@ -398,3 +398,10 @@ a {
 .animate-pulse-or {
   animation: pulse-or 1400ms ease-in-out infinite;
 }
+
+/* Courbe en verre (Graphes & Dettes > Patrimoine) : le filtre SVG
+   FiltreCourbeVerre (dans les <defs> du graphique) s'applique au trait
+   seul, pas au remplissage dégradé sous la courbe. */
+.courbe-verre .recharts-area-curve {
+  filter: url(#patrimoine-verre);
+}

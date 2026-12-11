@@ -4,7 +4,8 @@ Le « verre liquide » est la capsule translucide des sous-onglets (Money, Routi
 et des sélecteurs (*Semaine type · Vacances*, *Papa · Maman*, *Semaine · Mois*
 du graphique des habitudes, jours de la semaine de Sport, périodes
 *7J · 30J · 3M · TOUT* de Graphes & Dettes, du Grand Livre et du graphique
-d'une enveloppe, thème *Clair · Sombre* des Réglages), et des onglets de
+d'une enveloppe, *24h · 7j · 3M · 1A · 5A* du graphe des marchés dans News,
+thème *Clair · Sombre* des Réglages), et des onglets de
 catégories de News sur téléphone. On le retrouve aussi
 sur les boutons secondaires posés sur le fond doré (Importer, Copier un jour,
 Modifier, Actualiser), la capsule *À répartir* (Money > Enveloppes) et les
@@ -27,6 +28,7 @@ jetons `--verre-*` ou au fond `MetaballFond`.
 | `<SelecteurVerre>` | `src/components/verre/SelecteurVerre.jsx` | Sélecteur prêt à l'emploi (boutons à bascule) |
 | `<BoutonVerre>` + `.verre-bouton` | `src/components/verre/BoutonVerre.jsx`, `globals.css` | Bouton secondaire en verre (44 px, focus, enfoncement au toucher) |
 | `.verre-dense` + jetons `--verre-fond-dense`, `--verre-flou-dense` | `globals.css`, `tokens.css` | Verre plus couvrant pour ce qui flotte au-dessus du **contenu** (notifications) |
+| `<FiltreCourbeVerre>` + `.courbe-verre` + jetons `--courbe-verre-*` | `src/components/verre/`, `globals.css`, `tokens.css` | Filtre SVG qui fait du trait d'une courbe un tube de verre (Patrimoine, Graphes & Dettes). Essai : à n'étendre qu'à bon escient |
 | `SousOnglets.jsx` | `src/components/` | Le même verre pour une **navigation** (liens, `role="tab"`) |
 | `MetaballFond.jsx` | `src/components/` | Le fond doré animé que le verre floute (voir règle 2) |
 
