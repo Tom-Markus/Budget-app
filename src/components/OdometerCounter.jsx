@@ -12,8 +12,8 @@
  *   size         — 'xl' | 'lg' | 'md' | 'sm' (défaut: 'lg')
  *   currency     — bool, affiche le sigle € à droite (défaut: true)
  *
- * Format européen strict : séparateur de milliers = point, décimal = virgule,
- * sigle € à droite avec espace fine (U+202F).
+ * Format belge de l'app (lib/formatters.js) : milliers séparés par une
+ * espace, virgule décimale, sigle € à droite.
  *
  * Respecte prefers-reduced-motion : pas d'animation, valeur change directement.
  * ----------------------------------------------------------------------------
@@ -21,6 +21,7 @@
 import { memo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useMemo } from 'react';
+import { formatNombre } from '../lib/formatters';
 
 const SIZE_CLASSES = {
   xl: 't-chiffre-xl',
@@ -32,11 +33,7 @@ const SIZE_CLASSES = {
 const DIGIT_HEIGHT_EM = 1;
 
 function formatNumber(value, decimals) {
-  const abs = Math.abs(value);
-  return abs.toLocaleString('fr-BE', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return formatNombre(Math.abs(value), decimals);
 }
 
 const Character = memo(function Character({ char, sizeClass, reducedMotion }) {
@@ -115,10 +112,7 @@ export default memo(function OdometerCounter({
   const signPrefix = value < 0 ? '-' : showSign && value > 0 ? '+' : '';
   const fullStr = signPrefix + numberStr;
 
-  const ariaLabel = `${value.toLocaleString('fr-BE', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })}${currency ? ' euros' : ''}`;
+  const ariaLabel = `${formatNombre(value, decimals)}${currency ? ' euros' : ''}`;
 
   return (
     <span

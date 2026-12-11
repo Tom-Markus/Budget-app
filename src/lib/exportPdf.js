@@ -17,8 +17,8 @@ const C = {
   vert: '#0EA371', rouge: '#E53935', velinFonce: '#E8E1D2',
 }
 
-// jsPDF (polices standard) ne gère pas l'espace fine \u202F : on la remplace.
-const eur = (x) => formatEuros(x).replace(/\u202F/g, ' ')
+// jsPDF (polices standard) : espaces spéciales (fine, insécable) → espace simple.
+const eur = (x) => formatEuros(x).replace(/[\u202F\u00A0]/g, ' ')
 
 function dateLongue(d) {
   return new Intl.DateTimeFormat('fr-BE', {

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   calculerSoldes, calculerARepartir, simulerAnnulationSure, reconstruireHistorique,
 } from '../src/lib/calculs.js'
-import { parseMontant, formatEuros } from '../src/lib/formatters.js'
+import { parseMontant, formatEuros, formatEurosSigne, formatNombre } from '../src/lib/formatters.js'
 
 // --- Petit monde de test --------------------------------------------------
 function monde() {
@@ -130,8 +130,29 @@ test('parseMontant : point et virgule = décimale', () => {
   assert.ok(Number.isNaN(parseMontant('abc')))
 })
 
-test('formatEuros : format belge', () => {
-  assert.equal(formatEuros(1234.5), '1.234,50 €')
-  assert.equal(formatEuros(-10), '-10,00 €')
-  assert.equal(formatEuros(0), '0,00 €')
+test('formatEuros : format belge, espace insécable', () => {
+  assert.equal(formatEuros(1234.5), '1\u00A0234,50\u00A0€')
+  assert.equal(formatEuros(-10), '-10,00\u00A0€')
+  assert.equal(formatEuros(0), '0,00\u00A0€')
+  assert.equal(formatEuros(1234567.891), '1\u00A0234\u00A0567,89\u00A0€')
+  assert.equal(formatEuros(999.995), '1\u00A0000,00\u00A0€') // report d'arrondi
+  assert.equal(formatEuros(-0.001), '0,00\u00A0€')          // pas de « -0,00 »
+  assert.equal(formatEuros('abc'), '0,00\u00A0€')
+})
+
+test('formatEurosSigne : + devant les positifs et zéro', () => {
+  assert.equal(formatEurosSigne(12), '+12,00\u00A0€')
+  assert.equal(formatEurosSigne(0), '+0,00\u00A0€')
+  assert.equal(formatEurosSigne(-1500), '-1\u00A0500,00\u00A0€')
+})
+
+test('formatNombre : décimales au choix', () => {
+  assert.equal(formatNombre(2064.5), '2\u00A0064,50')
+  assert.equal(formatNombre(2064.5, 0), '2\u00A0065')
+  assert.equal(formatNombre(12, 0), '12')
+  assert.equal(formatNombre(1000000, 0), '1\u00A0000\u00A0000')
+})
+
+test('parseMontant relit ce que formatNombre écrit', () => {
+  assert.equal(parseMontant(formatNombre(1234567.89)), 1234567.89)
 })

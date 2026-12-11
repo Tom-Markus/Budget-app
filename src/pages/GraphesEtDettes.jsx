@@ -30,7 +30,7 @@ import PopupConfirmation from '../components/PopupConfirmation'
 import SelecteurVerre from '../components/verre/SelecteurVerre'
 import { LoaderNoble, SyncingDot } from '../components/Toast'
 import { dernierMouvement, reconstruireHistorique, preparerCourbe } from '../lib/calculs'
-import { formatEuros, formatDateHistorique } from '../lib/formatters'
+import { formatEuros, formatNombre, formatDateHistorique } from '../lib/formatters'
 
 const PERIODES = [
   { id: '7J', label: '7 jours', jours: 7, agreger: false },
@@ -438,7 +438,7 @@ export default function GraphesEtDettes() {
                 minTickGap={24}
               />
               <YAxis
-                tickFormatter={(v) => v.toLocaleString('fr-BE', { maximumFractionDigits: 0 })}
+                tickFormatter={(v) => formatNombre(v, 0)}
                 tick={{ fontSize: 11, fill: 'var(--encre-tertiaire)' }}
                 axisLine={{ stroke: chartAxis }}
                 tickLine={false}

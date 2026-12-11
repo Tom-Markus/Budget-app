@@ -38,6 +38,7 @@ import {
 import OdometerCounter from './OdometerCounter.jsx';
 import BoutonAction from './BoutonAction.jsx';
 import ChampSaisie from './ChampSaisie.jsx';
+import { formatEuros, formatEurosSigne } from '../lib/formatters';
 
 const CADENCES = [
   { id: 'daily',   label: 'jour' },
@@ -248,10 +249,7 @@ export default function EnveloppeEpargne({
                   <p className="t-meta italic">
                     Actuellement :{' '}
                     <span className="not-italic font-medium text-encre">
-                      {Number(recurrence.amount).toLocaleString('fr-BE', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}€ / {labelCadence(recurrence.interval)}
+                      {formatEuros(Number(recurrence.amount))} / {labelCadence(recurrence.interval)}
                     </span>
                   </p>
                 )}
@@ -381,11 +379,7 @@ export default function EnveloppeEpargne({
                             ${m.montant >= 0 ? 'signal-positif' : 'signal-negatif'}
                           `}
                         >
-                          {m.montant >= 0 ? '+' : ''}
-                          {m.montant.toLocaleString('fr-BE', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}{' '}€
+                          {formatEurosSigne(m.montant)}
                         </span>
                         <span className="t-body-secondaire flex-1 italic">
                           {m.note || '—'}
@@ -403,11 +397,7 @@ export default function EnveloppeEpargne({
                         solde > 0 ? 'signal-positif' : solde === 0 ? 'signal-zero' : 'signal-negatif'
                       }`}
                     >
-                      {solde >= 0 ? '+' : ''}
-                      {solde.toLocaleString('fr-BE', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}€
+                      {formatEurosSigne(solde)}
                     </span>
                   </div>
                 )}
@@ -431,11 +421,7 @@ export default function EnveloppeEpargne({
                   : 'signal-neutre'
               }`}
             >
-              {dernierMouvement >= 0 ? '+' : ''}
-              {dernierMouvement.toLocaleString('fr-BE', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{' '}€
+              {formatEurosSigne(dernierMouvement)}
             </span>
           </div>
         </div>

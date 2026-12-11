@@ -13,6 +13,7 @@
  *     par jour si demandé.
  * ----------------------------------------------------------------------------
  */
+import { formatEuros } from './formatters.js'
 
 /** Arrondit au centime et élimine le « -0 » (résidus de flottants). */
 function auCentime(x) {
@@ -163,13 +164,13 @@ export function simulerAnnulationSure(envId, envelopes, mouvements) {
   const arBrut = calculerARepartir(envelopes, mvHypo, false)
 
   if (arBrut < 0) {
-    return { ok: false, raison: `Annulation impossible : « à répartir » tomberait à ${arBrut.toFixed(2)} €.` }
+    return { ok: false, raison: `Annulation impossible : « à répartir » tomberait à ${formatEuros(arBrut)}.` }
   }
   for (const e of envelopes) {
     if (e.type === 'normal') continue // découvert autorisé sur les enveloppes (pas sur le Patrimoine)
     const s = soldesBruts.get(e.id) ?? 0
     if (s < 0) {
-      return { ok: false, raison: `Annulation impossible : « ${e.title} » tomberait à ${s.toFixed(2)} €.` }
+      return { ok: false, raison: `Annulation impossible : « ${e.title} » tomberait à ${formatEuros(s)}.` }
     }
   }
   return { ok: true }

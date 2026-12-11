@@ -17,6 +17,11 @@
  *   2. le composant de la page dans COMPOSANTS_PAGES (App.jsx).
  * Rien d'autre à modifier : la barre de sous-onglets apparaît toute seule.
  *
+ * Noms affichés (mélange voulu) : les catégories de la barre principale en
+ * anglais (Money, Routine, Health, News and markets), les sous-onglets en
+ * français — sauf « Investment ». Le titre d'une page reprend EXACTEMENT le
+ * label de son onglet : un écran = un seul nom.
+ *
  * Champs d'un groupe :
  *   id          identifiant stable (sert de clé de mémoire, ne pas renommer)
  *   label       nom affiché (barre du haut, titre mobile, cartes)

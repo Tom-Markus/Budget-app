@@ -25,7 +25,7 @@ appareils, avec authentification Google et base de données.
 | **dnd-kit** | Glisser-déposer tactile et souris (enveloppes racines, sous-enveloppes, créances) |
 | **jsPDF** | Export PDF |
 | **vite-plugin-pwa** | Manifest + service worker (installation de l'app) |
-| **Alpha Vantage** | Taux de change Forex (EUR/USD) pour la page Salon & marchés |
+| **Alpha Vantage** | Taux de change Forex (EUR/USD) pour la page News and markets |
 | **CoinGecko** | Cours crypto BTC, ETH, etc. — sans clé |
 | **Yahoo Finance** | Indices boursiers via proxy Vercel — sans clé |
 | **Flux RSS** | Actualités — parsées et classées par importance côté serveur via le proxy Vercel `/api/news` (sans clé ; moteur dans `api/_classement.js`) |
@@ -211,7 +211,7 @@ budget-app/
 │   │   │   ├── DetailBloc.jsx          Fiche d'un bloc de l'agenda (horaire, note, Modifier, Supprimer)
 │   │   │   ├── ImportProgramme.jsx     Fenêtre « Importer » : coller tout un programme en texte, avec aperçu
 │   │   │   └── EtatRoutine.jsx         Chargement, erreur, migration 011 manquante
-│   │   └── news/                   Composants de la page Salon & marchés
+│   │   └── news/                   Composants de la page News and markets
 │   │       ├── BarreMarches.jsx        Bandeau défilant cours BTC/ETH/Or/indices
 │   │       ├── ColonneNews.jsx         Colonne d'actualités RSS + favoris
 │   │       ├── GrapheModal.jsx         Modal graphique chandelier crypto/indices
@@ -228,7 +228,7 @@ budget-app/
 │       ├── ProgrammeDuJour.jsx     /routine/programme-du-jour Agenda façon Google Agenda : semaine (PC), hier/aujourd'hui/demain (téléphone), semaine type Papa / Maman + Vacances, import par collage
 │       ├── Habitudes.jsx           /routine/habitudes         Tuiles à toucher (une par habitude, jour choisi) + séries et semaine en points
 │       ├── Sport.jsx               /health/sport              Programme d'entraînement hebdomadaire + séries/reps
-│       ├── News.jsx                /news                      Salon & marchés : actualités + widgets + graphes
+│       ├── News.jsx                /news                      News and markets : actualités + widgets + graphes
 │       └── Reglages.jsx            /reglages                  Compte + thème + stats + export/import + remise à zéro
 │
 ├── docs/

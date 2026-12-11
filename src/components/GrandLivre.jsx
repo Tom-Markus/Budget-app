@@ -259,14 +259,14 @@ export default function GrandLivre({ envelopes, mouvements }) {
             onChange={e => appliquerFiltre(setRecherche)(e.target.value)}
             placeholder="Note, enveloppe ou montant…"
             aria-label="Rechercher dans le journal"
-            className="w-full h-9 pl-9 pr-3 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre placeholder:text-encre-tertiaire focus:outline-none focus:border-or/40 font-serif italic"
+            className="w-full h-11 pl-9 pr-3 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre placeholder:text-encre-tertiaire focus:outline-none focus:border-or/40 font-serif italic"
           />
         </div>
         <select
           value={envFiltre}
           onChange={e => appliquerFiltre(setEnvFiltre)(e.target.value)}
           aria-label="Filtrer par enveloppe"
-          className="h-9 max-w-[45%] px-2 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre focus:outline-none focus:border-or/40"
+          className="h-11 max-w-full px-2 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre focus:outline-none focus:border-or/40"
         >
           <option value="">Toutes les enveloppes</option>
           {optionsEnveloppes.map(o => (
@@ -277,7 +277,7 @@ export default function GrandLivre({ envelopes, mouvements }) {
           value={typeFiltre}
           onChange={e => appliquerFiltre(setTypeFiltre)(e.target.value)}
           aria-label="Filtrer par type de mouvement"
-          className="h-9 px-2 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre focus:outline-none focus:border-or/40"
+          className="h-11 max-w-full px-2 rounded-md bg-velin-clair border border-encre/[0.12] text-sm text-encre focus:outline-none focus:border-or/40"
         >
           {FAMILLES_TYPE.map(f => (
             <option key={f.id} value={f.id}>{f.label}</option>
@@ -344,26 +344,28 @@ export default function GrandLivre({ envelopes, mouvements }) {
         )}
       </div>
 
-      {/* Pied : compte + total des lignes filtrées */}
+      {/* Pied : compte + total des lignes filtrées. Sur petit écran, le total
+          passe à la ligne d'un bloc plutôt que de se tasser contre le CSV. */}
       <div
-        className="mt-4 pt-3 flex items-center justify-between border-t"
+        className="mt-4 pt-2 flex flex-wrap items-center justify-between gap-x-4 border-t"
         style={{ borderColor: 'var(--border-doux)' }}
       >
-        <span className="t-meta flex items-center gap-3">
+        <span className="t-meta flex items-center gap-3 whitespace-nowrap">
           {lignes.length} mouvement{lignes.length > 1 ? 's' : ''}
           {lignes.length > 0 && (
             <button
               type="button"
               onClick={() => exporterCsv(lignes)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-encre-secondaire hover:text-encre transition-colors duration-200"
+              className="inline-flex items-center gap-1 min-h-[44px] px-2 -mx-2 rounded-md text-xs font-medium text-encre-secondaire hover:text-encre transition-colors duration-200"
               title="Télécharger ces mouvements (ouvrable dans Excel)"
+              aria-label="Télécharger ces mouvements en CSV (ouvrable dans Excel)"
             >
               <Download size={13} strokeWidth={1.75} aria-hidden="true" />
               CSV
             </button>
           )}
         </span>
-        <span className="t-meta">
+        <span className="t-meta whitespace-nowrap py-2">
           {envFiltre ? 'Variation' : 'Entrées − dépenses'}{' '}:{' '}
           <span
             className={`font-sans font-medium tabular-nums ${

@@ -35,6 +35,7 @@ import {
 } from 'recharts';
 import { preparerCourbe } from '../lib/calculs';
 import SelecteurVerre from './verre/SelecteurVerre';
+import { formatEuros, formatEurosSigne, formatNombre } from '../lib/formatters';
 
 const PERIODES = [
   { id: '7J', label: '7 jours', jours: 7, agreger: false },
@@ -84,7 +85,7 @@ function CustomTooltip({ active, payload }) {
     >
       <div className="t-label-noble">{formatDate(date)}</div>
       <div className="font-sans font-medium text-encre tabular-nums mt-0.5">
-        {valeur.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{'\u202F'}€
+        {formatEuros(valeur)}
       </div>
     </div>
   );
@@ -253,7 +254,7 @@ export default function Graphique({
                     tickLine={false}
                     axisLine={{ stroke: chartAxis }}
                     tickFormatter={(v) =>
-                      v.toLocaleString('fr-BE', { maximumFractionDigits: 0 })
+                      formatNombre(v, 0)
                     }
                   />
                   <Tooltip content={<CustomTooltip />} />
@@ -300,11 +301,7 @@ export default function Graphique({
                           m.montant >= 0 ? 'signal-positif' : 'signal-negatif'
                         }`}
                       >
-                        {m.montant >= 0 ? '+' : ''}
-                        {m.montant.toLocaleString('fr-BE', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}{'\u202F'}€
+                        {formatEurosSigne(m.montant)}
                       </span>
                       {editingId === m.id ? (
                         <>

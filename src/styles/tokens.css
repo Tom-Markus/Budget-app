@@ -130,6 +130,16 @@
   --chart-grid:    rgba(14, 31, 58, 0.08);
   --chart-axis:    rgba(14, 31, 58, 0.20);
 
+  /* Camembert (Graphes & Dettes) — 8 teintes nobles, dans l'ordre des parts */
+  --camembert-1: #1E3A5F;  /* bleu marine */
+  --camembert-2: #8B2635;  /* bordeaux */
+  --camembert-3: #C49A3C;  /* or */
+  --camembert-4: #2A5C4A;  /* vert sauge */
+  --camembert-5: #6B3A7D;  /* prune */
+  --camembert-6: #8B4A1E;  /* cuivre */
+  --camembert-7: #3D6E6E;  /* sarcelle */
+  --camembert-8: #5C4E28;  /* olive */
+
   --overlay-bg:    rgba(14, 31, 58, 0.45);
 
   /* --- AGENDA (Routine > Programme du jour) ------------------------------- */
@@ -212,6 +222,18 @@
 
   --chart-grid:    rgba(241, 236, 224, 0.07);
   --chart-axis:    rgba(241, 236, 224, 0.15);
+
+  /* Camembert — mêmes teintes, éclaircies : les versions claires tombaient
+     sous 3:1 de contraste sur la carte nuit (bleu marine à 1,45:1, quasi
+     invisible). Toutes ≥ 4:1 sur --velin-clair sombre. */
+  --camembert-1: #5B8FD0;
+  --camembert-2: #D0566A;
+  --camembert-3: #C9A24A;
+  --camembert-4: #5FA88A;
+  --camembert-5: #A779C0;
+  --camembert-6: #C9824E;
+  --camembert-7: #6BB0B0;
+  --camembert-8: #A8945A;
 
   --overlay-bg:    rgba(0, 0, 0, 0.65);
 

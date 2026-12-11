@@ -16,7 +16,7 @@ import SelecteurVerre from '../components/verre/SelecteurVerre'
 import { exporterJson } from '../lib/exportJson'
 import { lireFichierJson, validerImport, appliquerImport } from '../lib/importJson'
 import { remettreAZero } from '../lib/mutations'
-import { formatEuros } from '../lib/formatters'
+import { formatEuros, formatNombre } from '../lib/formatters'
 import { version as APP_VERSION } from '../../package.json'
 
 // Choix du thème (sélecteur en verre liquide de la carte « Apparence »)
@@ -342,7 +342,7 @@ export default function Reglages() {
                 <TrendingUp size={15} strokeWidth={1.75} className="text-or/70" aria-hidden="true" />
                 <span className="font-serif font-semibold text-[2rem] leading-none tabular-nums"
                   style={{ color: 'var(--encre)' }}>
-                  {stats.nbMouvements.toLocaleString('fr-BE')}
+                  {formatNombre(stats.nbMouvements, 0)}
                 </span>
                 <span className="font-sans text-[12px]" style={{ color: 'var(--encre-tertiaire)' }}>
                   {stats.nbMouvements <= 1 ? 'Mouvement' : 'Mouvements'}

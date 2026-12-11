@@ -61,6 +61,7 @@ import { CSS } from '@dnd-kit/utilities';
 import OdometerCounter from './OdometerCounter.jsx';
 import BoutonAction from './BoutonAction.jsx';
 import ChampSaisie from './ChampSaisie.jsx';
+import { formatEuros, formatEurosSigne, formatNombre } from '../lib/formatters';
 
 function FlecheDirection({ direction, size = 24 }) {
   if (direction === 'transfert') {
@@ -135,9 +136,8 @@ function BarreObjectif({ courant, cible }) {
           atGoal ? 'text-or-fonce font-medium' : ''
         }`}
       >
-        {courant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' / '}
-        {cible.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-        {'\u202F'}€
+        {formatNombre(courant)}{' / '}
+        {formatEuros(cible)}
       </span>
     </div>
   );
@@ -384,12 +384,7 @@ function PetiteEnveloppe({
                 }
               `}
             >
-              {dernierMouvement >= 0 ? '+' : ''}
-              {dernierMouvement.toLocaleString('fr-BE', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-              {'\u202F'}€
+              {formatEurosSigne(dernierMouvement)}
             </span>
           </div>
         </div>

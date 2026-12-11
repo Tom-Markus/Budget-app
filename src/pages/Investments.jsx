@@ -872,9 +872,9 @@ function PerfBadge({ pct }) {
 // ============================================================================
 // Composants affichage
 // ============================================================================
-function StatCard({ label, value, usd = null, sub, couleur, onChart }) {
+function StatCard({ label, value, usd = null, sub, couleur, onChart, className = '' }) {
   return (
-    <div className="surface-velin p-3 sm:p-4 flex flex-col gap-1 min-w-0 relative">
+    <div className={`surface-velin p-3 sm:p-4 flex flex-col gap-1 min-w-0 relative ${className}`}>
       {onChart && (
         <button
           type="button"
@@ -1434,7 +1434,7 @@ export default function Investments() {
     <TauxEurUsdContext.Provider value={tauxEurUsd}>
       {/* En-tête de page */}
       <div className="flex items-center justify-between mb-6">
-        <h1 className="font-serif italic text-3xl text-encre">Investments</h1>
+        <h1 className="font-serif italic text-3xl text-encre">Investment</h1>
         <button
           onClick={() => setModalAjout(true)}
           className="flex items-center gap-2 h-10 px-4 bg-bordeaux text-velin-clair rounded-md text-sm font-medium hover:bg-bordeaux-clair transition-colors duration-200"
@@ -1448,9 +1448,12 @@ export default function Investments() {
       {loading && <SkeletonInvestments />}
 
       {/* Résumé chiffres clés + donut sur la même ligne */}
+      {/* 3 cartes : sur mobile, Portefeuille prend toute la largeur (trois
+          colonnes de ~80 px coupaient titres et montants). */}
       {!loading && (
-      <div className={`grid gap-3 mb-6 ${donutData.length >= 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-3 mb-6 ${donutData.length >= 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
         <StatCard
+          className={donutData.length >= 2 ? '' : 'col-span-2 sm:col-span-1'}
           label="Portefeuille"
           value={formatUsd(valeurPortefeuille)}
           usd={valeurPortefeuille}

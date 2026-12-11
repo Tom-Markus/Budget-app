@@ -31,6 +31,7 @@ import { Plus, Undo2, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import OdometerCounter from './OdometerCounter.jsx';
 import BoutonAction from './BoutonAction.jsx';
 import ChampSaisie from './ChampSaisie.jsx';
+import { formatEurosSigne } from '../lib/formatters';
 
 /**
  * Flèche directionnelle (verte ↑, rouge ↓, barre grise transfert).
@@ -127,11 +128,7 @@ export default function GrandeEnveloppe({
                 couleurMvtPatrimoine === 'positif' ? 'signal-positif' :
                 couleurMvtPatrimoine === 'negatif' ? 'signal-negatif' : 'signal-neutre'
               }`}>
-                {patrimoineDernierMouvement >= 0 ? '+' : ''}
-                {patrimoineDernierMouvement.toLocaleString('fr-BE', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{'\u202F'}€
+                {formatEurosSigne(patrimoineDernierMouvement)}
               </span>
             </div>
           </div>

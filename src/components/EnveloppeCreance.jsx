@@ -44,6 +44,7 @@ import {
 import OdometerCounter from './OdometerCounter.jsx';
 import BoutonAction from './BoutonAction.jsx';
 import ChampSaisie from './ChampSaisie.jsx';
+import { formatEurosSigne } from '../lib/formatters';
 
 function FlecheDirection({ direction, size = 24 }) {
   if (direction === 'transfert') {
@@ -254,11 +255,7 @@ export default function EnveloppeCreance({
                             ${m.montant >= 0 ? 'signal-positif' : 'signal-negatif'}
                           `}
                         >
-                          {m.montant >= 0 ? '+' : ''}
-                          {m.montant.toLocaleString('fr-BE', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}{'\u202F'}€
+                          {formatEurosSigne(m.montant)}
                         </span>
                         <span className="t-body-secondaire flex-1 italic">
                           {m.note || '—'}
@@ -277,11 +274,7 @@ export default function EnveloppeCreance({
                         solde > 0 ? 'signal-positif' : solde === 0 ? 'signal-zero' : 'signal-negatif'
                       }`}
                     >
-                      {solde >= 0 ? '+' : ''}
-                      {solde.toLocaleString('fr-BE', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{'\u202F'}€
+                      {formatEurosSigne(solde)}
                     </span>
                   </div>
                 )}
@@ -305,11 +298,7 @@ export default function EnveloppeCreance({
                   : 'signal-neutre'
               }`}
             >
-              {dernierMouvement >= 0 ? '+' : ''}
-              {dernierMouvement.toLocaleString('fr-BE', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{'\u202F'}€
+              {formatEurosSigne(dernierMouvement)}
             </span>
           </div>
         </div>

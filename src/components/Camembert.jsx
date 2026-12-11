@@ -11,7 +11,7 @@
  *
  * Props :
  *   donnees — array of { nom: string, valeur: number }
- *   couleurs — optional array of hex colors
+ *   couleurs — optional array of colors (hex ou var(--…))
  *
  * Lib : Recharts
  * ----------------------------------------------------------------------------
@@ -24,27 +24,12 @@ import {
   Tooltip,
 } from 'recharts';
 import OdometerCounter from './OdometerCounter';
+import { formatEuros } from '../lib/formatters';
 
-// Palette noble pour le camembert — 8 teintes distinctes sur le cercle chromatique,
-// toutes dans un registre sombre et raffiné. Évite vert vif/rouge pour ne pas
-// créer de confusion avec les codes trading.
-const PALETTE_DEFAUT = [
-  '#1E3A5F', // bleu marine
-  '#8B2635', // bordeaux
-  '#C49A3C', // or
-  '#2A5C4A', // vert sauge
-  '#6B3A7D', // prune
-  '#8B4A1E', // cuivre
-  '#3D6E6E', // sarcelle
-  '#5C4E28', // olive
-];
-
-function formatNombre(v) {
-  return v.toLocaleString('fr-BE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
+// Palette noble — 8 teintes distinctes sur le cercle chromatique. Évite vert
+// vif/rouge pour ne pas créer de confusion avec les codes trading. Valeurs dans
+// tokens.css (--camembert-1…8), éclaircies en thème sombre pour rester lisibles.
+const PALETTE_DEFAUT = Array.from({ length: 8 }, (_, i) => `var(--camembert-${i + 1})`);
 
 function CustomTooltipCamembert({ active, payload }) {
   if (!active || !payload?.[0]) return null;
@@ -60,7 +45,7 @@ function CustomTooltipCamembert({ active, payload }) {
     >
       <div className="font-serif italic text-sm text-encre">{d.nom}</div>
       <div className="font-sans font-medium text-encre tabular-nums mt-0.5">
-        {formatNombre(d.valeur)}{' '}€
+        {formatEuros(d.valeur)}
       </div>
       <div className="t-meta tabular-nums mt-0.5">
         {(d.pourcentage * 100).toFixed(1)}%
@@ -127,7 +112,9 @@ export default function Camembert({ donnees = [], couleurs = PALETTE_DEFAUT }) {
         {/* Total centré dans le donut via position absolute */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-1">
           <p className="t-label-noble">Total</p>
-          <OdometerCounter value={total} color="neutre" size="md" />
+          {/* Le trou du donut fait 110 px : au-delà de 9 999,99 €, taille
+              réduite pour que le total ne déborde pas sur l'anneau. */}
+          <OdometerCounter value={total} color="neutre" size={Math.abs(total) >= 10_000 ? 'sm' : 'md'} />
         </div>
       </div>
 

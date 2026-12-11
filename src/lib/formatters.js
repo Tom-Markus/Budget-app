@@ -1,8 +1,10 @@
 /**
  * src/lib/formatters.js
  * ----------------------------------------------------------------------------
- * Format européen strict du brief :
- *   1.234,56 €  (point milliers, virgule décimale, espace fine \u202F avant €)
+ * Format belge de TOUS les montants en euros de l'app :
+ *   1 234,56 €  (espace milliers, virgule décimale, espace avant €)
+ * Toujours passer par formatEuros / formatEurosSigne / formatNombre plutôt
+ * que toLocaleString : un seul format partout.
  *
  * Tolère aussi virgule ET point en entrée utilisateur (parseMontant).
  *
@@ -10,24 +12,35 @@
  * ----------------------------------------------------------------------------
  */
 
-// \u202F = NARROW NO-BREAK SPACE = espace fine insécable (spec brief).
-const NBSP_FINE = '\u202F'
+// \u00A0 = espace insécable : jamais de retour à la ligne au milieu d'un montant.
+const ESPACE = '\u00A0'
 
 /**
- * formatEuros(1234.56)  → "1.234,56 €"
+ * formatNombre(1234.5)     → "1 234,50"
+ * formatNombre(1234.5, 0)  → "1 235"
+ * Séparateur des milliers = espace insécable (\u00A0) : bien visible avec la
+ * police des chiffres (Outfit dessine l'espace fine \u202F presque à zéro,
+ * « 2064,50 » au lieu de « 2 064,50 »), et un montant n'est jamais coupé
+ * en fin de ligne.
+ */
+export function formatNombre(value, decimales = 2) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return formatNombre(0, decimales)
+  const facteur = 10 ** decimales
+  const unites = Math.round(Math.abs(n) * facteur)
+  // Pas de « -0,00 » : un montant arrondi à zéro n'a pas de signe.
+  const negatif = n < 0 && unites > 0
+  const entier = String(Math.floor(unites / facteur)).replace(/\B(?=(\d{3})+(?!\d))/g, ESPACE)
+  const decimal = decimales > 0 ? ',' + String(unites % facteur).padStart(decimales, '0') : ''
+  return `${negatif ? '-' : ''}${entier}${decimal}`
+}
+
+/**
+ * formatEuros(1234.56)  → "1 234,56 €"
  * formatEuros(0)        → "0,00 €"
  */
 export function formatEuros(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return `0,00${NBSP_FINE}€`
-  const negative = n < 0
-  const abs = Math.abs(n)
-  let intPart = Math.floor(abs)
-  let decPart = Math.round((abs - intPart) * 100)
-  if (decPart === 100) { intPart += 1; decPart = 0 } // report d'arrondi
-  const intStr = intPart.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  const decStr = decPart.toString().padStart(2, '0')
-  return `${negative ? '-' : ''}${intStr},${decStr}${NBSP_FINE}€`
+  return `${formatNombre(value)}${ESPACE}€`
 }
 
 /**
