@@ -11,8 +11,11 @@
  *
  *   - Onglet « Vacances » : un programme à part, pour les jours de congé.
  *   - Semaine type en deux versions, « Papa » et « Maman » (garde partagée) :
- *     chaque mode a sa propre semaine ; on bascule avec le sélecteur. Le mode
- *     est retenu sur l'appareil. Stockage : voir MODES_SEMAINE (lib/routine).
+ *     chaque mode a sa propre semaine ; on bascule avec le sélecteur.
+ *     Stockage des blocs : voir MODES_SEMAINE (lib/routine).
+ *   - Le mode (Papa / Maman) et l'onglet (Semaine type / Vacances) sont
+ *     retenus : on les retrouve en rouvrant l'app, même tout fermée, et
+ *     d'un appareil à l'autre. Voir lib/affichageRoutine.
  *   - Toucher un bloc : sa fiche (horaire, note, Modifier, Supprimer).
  *   - Toucher un créneau vide : nouveau bloc à cette heure.
  *   - « Ajouter un bloc » : un bloc sur un ou plusieurs jours d'un coup.
@@ -47,17 +50,16 @@ import {
   ChargementRoutine, ErreurRoutine, MigrationManquante,
 } from '../components/routine/EtatRoutine'
 import {
-  LIMITES, MINUTES_JOUR, MODES_SEMAINE, MODE_PAR_DEFAUT, TYPES_JOUR, ajouterJours,
+  LIMITES, MINUTES_JOUR, MODES_SEMAINE, TYPES_JOUR, ajouterJours,
   avecBlocsDuMode, blocsDuMode, dateDepuisISO, estTableManquante, heureDepuisMinutes,
   HEURES_JOURNEE, joursAutour, joursDeLaSemaine, minutesDepuisHeure, nouvelId, plagesBlocs,
   typeJourDe,
 } from '../lib/routine'
+import {
+  ecrireAffichageLocal, lireAffichageLocal, resoudreAffichage,
+} from '../lib/affichageRoutine'
 import * as api from '../lib/routineApi'
 
-// Ancienne clé de l'interrupteur « Je suis en vacances » : « 1 » ouvre
-// désormais directement l'onglet Vacances (même sens, rien ne se perd).
-const CLE_VUE = 'tc:routine:vacances'
-const CLE_MODE = 'tc:routine:mode'
 const DELAI_SAUVEGARDE = 700
 const JOURS_SEMAINE = TYPES_JOUR.filter((t) => t.id !== 'vacances')
 const VUES = [
@@ -93,17 +95,6 @@ function titrePeriode(debut, fin) {
     : `${fmtJourMois.format(d)} – ${fmtJourMois.format(f)}`
 }
 
-function lireMode() {
-  try {
-    const m = localStorage.getItem(CLE_MODE)
-    return MODES_SEMAINE.some((x) => x.id === m) ? m : MODE_PAR_DEFAUT
-  } catch { return MODE_PAR_DEFAUT }
-}
-
-function lireVue() {
-  try { return localStorage.getItem(CLE_VUE) === '1' ? 'vacances' : 'semaine' } catch { return 'semaine' }
-}
-
 function minutesMaintenant() {
   const d = new Date()
   return d.getHours() * 60 + d.getMinutes()
@@ -136,8 +127,11 @@ export default function ProgrammeDuJour() {
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
   const [programme, setProgramme] = useState({}) // typeJour → blocs[]
-  const [vue, setVue] = useState(lireVue) // semaine | vacances
-  const [mode, setMode] = useState(lireMode) // papa | maman (semaine type)
+  // Affichage retenu (appareil tout de suite, puis Supabase : voir plus bas)
+  const affichage = useRef(null)
+  if (affichage.current === null) affichage.current = lireAffichageLocal()
+  const [vue, setVue] = useState(affichage.current.vue) // semaine | vacances
+  const [mode, setMode] = useState(affichage.current.mode) // papa | maman (semaine type)
   const [detail, setDetail] = useState(null) // { type, date, blocId }
   const [formulaire, setFormulaire] = useState(null) // { type?, bloc?, initial?, joursInitiaux? }
   const [aSupprimer, setASupprimer] = useState(null) // { type, bloc }
@@ -171,17 +165,22 @@ export default function ProgrammeDuJour() {
   }, [])
 
   // ------------------------------------------------------------ Chargement
+  // L'id et pas l'objet user : celui-ci change à chaque rafraîchissement du
+  // jeton (et après l'enregistrement de l'affichage), sans changer de compte.
+  // Sinon le programme serait rechargé, au risque d'écraser une modification
+  // pas encore envoyée.
+  const uid = user?.id
   const charger = useCallback(async () => {
-    if (!user) return
+    if (!uid) return
     try {
-      setProgramme(await api.chargerProgramme(user.id))
+      setProgramme(await api.chargerProgramme(uid))
       setEtat('pret')
     } catch (e) {
       if (estTableManquante(e.cause)) { setEtat('migration'); return }
       setErreur(e.message)
       setEtat('erreur')
     }
-  }, [user])
+  }, [uid])
 
   // Fetch au montage : setState après l'await — faux positif (cf. Investments.jsx)
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -219,6 +218,48 @@ export default function ProgrammeDuJour() {
     }
   }, [vider])
 
+  // ------------------------------------------------------------ Affichage retenu
+  // Copie de l'appareil d'abord (instantané), puis Supabase : la plus récente
+  // gagne. Relu aussi quand l'app revient au premier plan (choix fait entre-
+  // temps sur un autre appareil). Envois à la file, dans l'ordre des choix.
+  const fileEnvois = useRef(Promise.resolve())
+
+  const envoyerAffichage = useCallback((a) => {
+    fileEnvois.current = fileEnvois.current
+      .then(() => api.enregistrerAffichage({ mode: a.mode, vue: a.vue, maj: a.maj }))
+      .catch(() => { /* silencieux : l'appareil garde le choix, renvoyé au prochain chargement */ })
+  }, [])
+
+  const retenirAffichage = useCallback(({ mode: m, vue: v }) => {
+    const a = { mode: m, vue: v, maj: Date.now(), existe: true }
+    affichage.current = a
+    ecrireAffichageLocal(a)
+    envoyerAffichage(a)
+  }, [envoyerAffichage])
+
+  const synchroniserAffichage = useCallback(async () => {
+    let distant
+    try { distant = await api.chargerAffichage() } catch { return }
+    // Comparé à l'affichage du moment : un choix fait pendant la lecture gagne.
+    const r = resoudreAffichage(affichage.current, distant)
+    if (r.appliquer) {
+      affichage.current = { ...r.affichage, existe: true }
+      ecrireAffichageLocal(r.affichage)
+      setMode(r.affichage.mode)
+      setVue(r.affichage.vue)
+    } else if (r.envoyer) {
+      envoyerAffichage(affichage.current)
+    }
+  }, [envoyerAffichage])
+
+  useEffect(() => {
+    if (!uid) return undefined
+    synchroniserAffichage()
+    const surRetour = () => { if (document.visibilityState === 'visible') synchroniserAffichage() }
+    document.addEventListener('visibilitychange', surRetour)
+    return () => document.removeEventListener('visibilitychange', surRetour)
+  }, [uid, synchroniserAffichage])
+
   /**
    * Modifie les blocs d'un jour. `transformer` reçoit et rend les blocs du
    * mode visé seulement (Papa ou Maman ; Vacances n'a pas de mode) : la ligne
@@ -245,12 +286,12 @@ export default function ProgrammeDuJour() {
 
   function choisirMode(m) {
     setMode(m)
-    try { localStorage.setItem(CLE_MODE, m) } catch { /* stockage indisponible */ }
+    retenirAffichage({ mode: m, vue })
   }
 
   function choisirVue(v) {
     setVue(v)
-    try { localStorage.setItem(CLE_VUE, v === 'vacances' ? '1' : '0') } catch { /* stockage indisponible */ }
+    retenirAffichage({ mode, vue: v })
   }
 
   // ------------------------------------------------------------ Dérivés

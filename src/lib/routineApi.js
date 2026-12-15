@@ -10,6 +10,7 @@
  */
 import { supabase } from './supabase'
 import { normaliserBlocs } from './routine'
+import { CLE_DISTANTE } from './affichageRoutine'
 
 function echec(message, error) {
   const e = new Error(`${message} : ${error.message}`)
@@ -131,3 +132,24 @@ export async function enregistrerProgramme(userId, typeJour, blocs) {
 // Le programme ne se coche plus (blocs = simples créneaux). La table
 // routine_programme_coches (migration 011) reste en base mais n'est plus lue
 // ni écrite par l'app.
+
+// ----------------------------------------------------------------------------
+// Affichage du Programme du jour (Papa / Maman, Semaine type / Vacances)
+// ----------------------------------------------------------------------------
+// Gardé dans user_metadata (aucune table : rien à migrer), comme les favoris
+// de News. Règles de fusion : voir lib/affichageRoutine.
+
+/** Affichage enregistré dans Supabase (brut, à normaliser), ou null. */
+export async function chargerAffichage() {
+  // getUser() relit le compte sur le serveur : le jeton de session peut
+  // dater d'avant un choix fait sur un autre appareil.
+  const { data, error } = await supabase.auth.getUser()
+  if (error) throw echec('Lecture de l’affichage impossible', error)
+  return data.user?.user_metadata?.[CLE_DISTANTE] ?? null
+}
+
+/** Ne touche qu'à cette clé : les autres données du compte restent. */
+export async function enregistrerAffichage(affichage) {
+  const { error } = await supabase.auth.updateUser({ data: { [CLE_DISTANTE]: affichage } })
+  if (error) throw echec('Enregistrement de l’affichage impossible', error)
+}
